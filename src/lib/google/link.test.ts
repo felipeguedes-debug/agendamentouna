@@ -74,6 +74,25 @@ describe("link sent by the manager", () => {
     await expect(sendGoogleLink(manager, { professionalId: fixture.professionals.bruno.id, email: "não é e-mail" }, { emailSender })).rejects.toThrow(AgendaError);
   });
 
+  it("cancels the link and explains when the email does not go out", async () => {
+    const manager = await contextAs(fixture, "PRACTICE_MANAGER");
+    const email = uniqueEmail("no-mail");
+    const now = new Date("2026-11-02T12:00:00Z");
+    const failing = {
+      send: async () => {
+        throw Object.assign(new Error("Invalid login: 535"), { code: "EAUTH" });
+      },
+    };
+
+    await expect(sendGoogleLink(manager, { professionalId: fixture.professionals.bruno.id, email }, { emailSender: failing, now })).rejects.toThrow(
+      expect.objectContaining({ code: "email_failed" }),
+    );
+
+    const request = await fixture.db.googleLinkRequest.findFirstOrThrow({ where: { sentToEmail: email } });
+    expect(request.expiresAt.getTime()).toBeLessThanOrEqual(now.getTime());
+    expect(await fixture.db.serverError.count({ where: { route: "google_link.email" } })).toBe(1);
+  });
+
   it("is only for the manager and the organization admin", async () => {
     const emailSender = new MemoryEmailSender();
     for (const role of ["SECRETARY", "PROFESSIONAL"] as const) {

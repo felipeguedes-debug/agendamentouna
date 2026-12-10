@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { forPractice, prisma } from "@/lib/db";
 import { createPractice } from "../../../tests/helpers/auth";
-import { practiceIdFromPath, pruneServerErrors, recordJobFailure, recordRequestError, SERVER_ERROR_RETENTION_DAYS } from "./errors";
+import { practiceIdFromPath, pruneServerErrors, recordHandledError, recordJobFailure, recordRequestError, SERVER_ERROR_RETENTION_DAYS } from "./errors";
 
 // "Erros por conta" of PRD 7 (D-101): where it happened and which kind, never the message,
 // which could carry a patient's data (D-28). Recording never breaks the answer it comes from.
@@ -83,6 +83,17 @@ describe("recordRequestError", () => {
     await expect(recordRequestError(new Error("x"), { path: "/conta/00000000-0000-4000-8000-000000000000" }, context)).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledOnce();
     expect(error.mock.calls[0].join(" ")).not.toContain("00000000");
+  });
+});
+
+describe("recordHandledError", () => {
+  it("puts an error the user saw as a message on the panel, without the message", async () => {
+    const failure = Object.assign(new Error("Invalid login while sending to maria@exemplo.test"), { code: "EAUTH" });
+    await recordHandledError(practiceId, "invitation.email", failure);
+    const [row] = await rows({ route: "invitation.email" });
+    expect(row).toMatchObject({ practiceId, source: "action", errorName: "Error", digest: null });
+    expect(JSON.stringify(row)).not.toContain("maria");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("maria");
   });
 });
 

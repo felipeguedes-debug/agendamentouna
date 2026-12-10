@@ -49,6 +49,16 @@ export async function recordRequestError(error: unknown, request: { path: string
   await record({ practiceId: practiceIdFromPath(request.path), source: context.routeType ?? "render", route: context.routePath ?? "desconhecida", errorName: nameOf(error), digest });
 }
 
+/**
+ * An error the code turned into a message for the user, such as an email that did not go out.
+ * It goes on the panel all the same, and the full error to the platform's log, as Next prints
+ * an error nobody caught.
+ */
+export async function recordHandledError(practiceId: string, route: string, error: unknown) {
+  console.error(`Handled error at ${route}`, error);
+  await record({ practiceId, source: "action", route, errorName: nameOf(error), digest: null });
+}
+
 type FailedJob = { function_id?: unknown; error?: unknown; run_id?: unknown; event?: { name?: unknown; data?: Record<string, unknown> } };
 
 /** The body of Inngest's inngest/function.failed. */

@@ -74,7 +74,7 @@ O modelo é Organização > Conta (consultório) > Profissional, e um usuário p
 | Papel | Agenda | Tipos e valores | Régua de WhatsApp | Usuários e Google Agenda | Relatórios |
 | --- | --- | --- | --- | --- | --- |
 | Admin da organização | Tudo, em todas as contas | Edita | Edita e cria templates | Convida, remove, aloca | Consolidado por conta |
-| Gestor da conta | Tudo na conta | Edita | Edita | Convida secretárias; envia ao profissional o link de vínculo do Google, que ele mesmo autoriza (D-01) | Da conta |
+| Gestor da conta | Tudo na conta | Edita | Edita | Convida secretárias; ao desativar um profissional, pode encerrar o login dele na conta (D-107); envia ao profissional o link de vínculo do Google, que ele mesmo autoriza (D-01) | Da conta |
 | Secretária | Marca, remarca, confirma, cancela, bloqueia | Só visualiza | Dispara manual e vê log | Não | Do dia e da semana |
 | Profissional | Vê a própria agenda; bloqueia horários; marca chegada; resolve as pendências do Google da própria agenda (D-10) | Vê os próprios | Vê o log dos próprios pacientes | Vincula o próprio Google Agenda | Dos próprios atendimentos |
 
@@ -86,7 +86,7 @@ O admin da organização tem tudo o que o gestor tem, em todas as contas da orga
 2. Troca de conta sem logout, com seletor no topo e agenda multi-conta para quem tem permissão em mais de uma. A conta fica na URL, e a troca leva à mesma tela na outra conta quando o papel permite (D-39).
 3. Quem esqueceu a senha recebe por e-mail, pelo Gmail (D-90), um link que vale por 1 hora e uma vez; a resposta é a mesma exista ou não a conta, e a senha nova encerra as outras sessões (D-88). Convite por e-mail ou WhatsApp com link de ativação, válido por 7 dias e de uso único; primeiro acesso exige senha e aceite dos termos. Antes do login, um aviso pede, uma vez por aparelho, que a pessoa leia e concorde com os Termos de uso e a Política de privacidade; sem o aceite, não entra (D-106). O gestor convida secretárias; o admin da organização convida qualquer papel. O convite por WhatsApp entra com o Bloco 5 (D-38). A primeira organização, a conta e o convite do primeiro admin saem de um comando de operador, porque num banco vazio ninguém convida (D-93).
 4. Toda ação na agenda registra quem fez, quando e de qual conta (trilha de auditoria exposta ao gestor, com os nomes dos campos e nunca os valores, D-28, D-87).
-5. Desligar um usuário remove o acesso na hora e mantém o histórico das ações dele.
+5. Desligar um usuário remove o acesso na hora e mantém o histórico das ações dele. Desativar um profissional pede a confirmação do gestor, num painel em que ele escolhe desligar junto o login do profissional na conta, a instância de WhatsApp e o vínculo com o Google (D-107).
 6. Login com e-mail e senha e com Google. O login com Google pede só identidade (e-mail e perfil); o acesso ao Google Agenda é pedido num fluxo OAuth separado, no vínculo da seção 5 (D-01). Não há cadastro aberto: o Google só entra com e-mail que já recebeu convite (D-35).
 7. 2FA opcional para qualquer usuário. Uma conta pode exigir 2FA dos seus usuários; se qualquer conta do usuário exigir, o login pede o segundo fator (D-16). Quem ainda não ativou precisa ativar antes de usar a agenda, e o segundo fator vale também no login com Google (D-36).
 8. Conta com uma ou mais unidades já no MVP: o horário de atendimento do profissional é definido por unidade e o agendamento herda o endereço e o fuso dela nas mensagens.
@@ -242,7 +242,7 @@ O sistema lida com dado pessoal de saúde (a existência de um atendimento já �
 | Sincronização | Alteração no sistema aparece no Google em até 30 s; evento do Google aparece como bloqueio em até 5 min |
 | Mobile | Web responsiva para secretária e gestor; PWA para o profissional com agenda do dia e notificação de confirmação por Web Push, ativada por aparelho (D-76, D-78). Sem conexão, a tela diz isso em vez de mostrar agenda velha (D-76); sem app nativo no MVP |
 | Backup | Diário, restauração testada por trimestre, em projeto à parte. Retenção de 7 dias no piloto, a do Supabase Pro, e de 30 dias ao sair dele, no Gate 1; os caminhos estão na D-103 |
-| Observabilidade | Painel interno com taxa de entrega de WhatsApp, falhas de sincronização e erros por conta: a tela Saúde da operação, para gestor e admin, e `npm run operador:saude`, entre organizações. O erro guarda onde e de que tipo, nunca a mensagem (D-101) |
+| Observabilidade | Painel interno com taxa de entrega de WhatsApp, falhas de sincronização e erros por conta: a tela Saúde da operação, para gestor e admin, e `npm run operador:saude`, entre organizações. O erro guarda onde e de que tipo, nunca a mensagem (D-101). E-mail que não sai vira mensagem na tela e linha no painel, e o erro de servidor mostra uma tela própria, com o caminho de volta e o código para achar no registro (D-108) |
 | Repositório | Público. Nenhum dado real em arquivo, teste ou commit, e o sistema não depende de o código ser secreto (D-104) |
 
 ## 8. Métricas de sucesso
@@ -346,7 +346,7 @@ Cinco telas principais têm mockup; os [mockups](https://claude.ai/artifact/5NFz
 | Pacientes | Lista, busca ao digitar, adicionar paciente, Agendar na linha, consentimento, celular, todos os agendamentos do paciente, importação CSV com ativação da régua em lote, exportação e exclusão do titular (D-47 a D-50, D-68, D-89) | 4, 7 |
 | Usuários e papéis | Convite, papéis por conta, desligamento | 3 |
 | Unidades e horários | Unidades da conta com endereço e fuso; horário de atendimento por profissional, unidade e dia, com exceções de dias inteiros (D-86) | 3, 4 |
-| Perfil do profissional | Cadastro, unidades e desativação (D-91); vínculo Google (link para o profissional autorizar), calendários que contam como ocupado, regra de dia inteiro; URL, token, número e status da instância WhatsAPI, com o QR Code no painel dela (D-94). Telas Profissionais (gestor) e Meu perfil (profissional) no Bloco 6 (D-64) | 3, 5, 6 |
+| Perfil do profissional | Cadastro, unidades e desativação, com o painel que confirma o que sai junto (D-91, D-107); vínculo Google (link para o profissional autorizar), calendários que contam como ocupado, regra de dia inteiro; URL, token, número e status da instância WhatsAPI, com o QR Code no painel dela (D-94). Telas Profissionais (gestor) e Meu perfil (profissional) no Bloco 6 (D-64) | 3, 5, 6 |
 | Configurações | Reúne, por grupo, Tipos, Régua, Profissionais, Usuários, Unidades e horários, Segurança e integrações e Trilha de auditoria (D-81) | 11 |
 | Segurança e integrações | Exigir 2FA, com o aviso de quem ainda não ativou, inclusive o próprio gestor (D-36, D-71); token do FlwChat, situação da conexão com a Synkronos, aviso de conta compartilhada e últimas ações da secretária (D-68, D-73). A janela de envio e a margem ficam na tela da régua (D-56) | 3, 6 |
 | Pendências | Lista única, por data, com Sem confirmação, respostas do paciente, mudanças e conflitos do Google e Sem baixa, com a ação na linha e contador no menu (D-84) | 4, 5, 6 |

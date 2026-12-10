@@ -17,6 +17,7 @@ export const USERS_ERROR_TEXT = {
   account_exists: "Já existe um acesso com este e-mail. Entre com ele para aceitar o convite.",
   email_mismatch: "Este convite é para outro e-mail. Entre com a conta do e-mail convidado.",
   cannot_revoke_self: "Você não pode remover o próprio acesso.",
+  email_failed: "Não foi possível enviar o e-mail do convite, então ele não foi criado. Tente de novo em alguns minutos; se continuar, avise quem cuida do sistema.",
 } as const;
 
 export type UsersErrorCode = keyof typeof USERS_ERROR_TEXT;

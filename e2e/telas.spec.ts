@@ -241,8 +241,13 @@ test("the manager adds a professional, moves them between locations and takes th
   await page.getByRole("button", { name: "Desligar de Unidade Equipe E2E" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "precisa de pelo menos uma unidade" })).toBeVisible();
 
-  // Taken off, she leaves the booking form and stays on the list, to come back.
-  await page.getByRole("button", { name: "Desativar profissional" }).click();
+  // Taken off after the manager confirms in the panel (D-107), she leaves the booking form
+  // and stays on the list, to come back. She has no login, WhatsApp or Google to turn off.
+  await page.getByRole("link", { name: "Desativar profissional" }).click();
+  const confirmation = page.getByRole("dialog", { name: "Desativar profissional" });
+  await expect(confirmation).toContainText("Não há login, WhatsApp nem Google Agenda");
+  await confirmation.getByRole("button", { name: "Desativar profissional" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reativar profissional" })).toBeVisible();
   await page.goto(`${practicePath}/agendamentos/novo`);
   await expect(shown(page.getByLabel("Profissional")).getByRole("option", { name: "Dra. Nova E2E" })).toHaveCount(0);

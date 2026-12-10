@@ -1,9 +1,24 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AgendaError } from "@/lib/agenda/errors";
-import type { PracticeContext } from "@/lib/auth/access";
+import { getPracticeAccess, type PracticeContext } from "@/lib/auth/access";
 import { prisma } from "@/lib/db";
+import { inngest } from "@/lib/inngest/client";
+import { uniqueEmail } from "../../../tests/helpers/auth";
+import { addInstance } from "../../../tests/helpers/cadence";
+import { linkGoogle } from "../../../tests/helpers/google";
 import { contextAs, createAgendaFixture, type AgendaFixture } from "../../../tests/helpers/practice";
-import { createProfessional, getProfessionalSetup, listTeam, renameProfessional, setProfessionalActive, setProfessionalLocation } from "./professionals";
+import {
+  createProfessional,
+  deactivateProfessional,
+  getDeactivationScope,
+  getProfessionalSetup,
+  listTeam,
+  renameProfessional,
+  setProfessionalActive,
+  setProfessionalLocation,
+} from "./professionals";
+
+vi.spyOn(inngest, "send").mockResolvedValue({ ids: [] } as never);
 
 // The practice's professionals (PRD 11, D-91): who attends and where. Only the manager and
 // the admin change them.
@@ -168,6 +183,104 @@ describe("setProfessionalActive", () => {
     const { id } = await createProfessional(manager, { name: "Dr. Ainda Atende", locationIds: [fixture.locations.aldeota.id] });
     await appointmentAt(fixture, id, fixture.locations.aldeota.id, "2026-11-11T14:00:00Z");
     expect(await code(setProfessionalActive(manager, id, false, NOW))).toBe("professional_has_appointments");
+  });
+});
+
+describe("deactivateProfessional", () => {
+  const ALL = { login: true, whatsapp: true, google: true };
+  const NONE = { login: false, whatsapp: false, google: false };
+
+  /** A professional with a login, a WhatsApp instance that already sent a message, and Google. */
+  async function equipped(data: AgendaFixture, name: string) {
+    const { id } = await createProfessional(await contextAs(data, "PRACTICE_MANAGER"), { name, locationIds: [data.locations.aldeota.id] });
+    const own = await contextAs(data, "PROFESSIONAL", { professionalId: id });
+    const instance = await addInstance(data.practiceId, id);
+    const past = await appointmentAt(data, id, data.locations.aldeota.id, "2026-11-09T12:00:00Z");
+    const dispatch = await data.db.dispatch.create({
+      data: { practiceId: data.practiceId, appointmentId: past.id, whatsappInstanceId: instance.id, scheduledFor: past.startsAt, sentAt: past.startsAt, status: "SENT", messageText: "Olá" },
+    });
+    const google = await linkGoogle(data.practiceId, id);
+    return { id, user: own.user, instance, dispatch, google };
+  }
+
+  it("says what there is to turn off, so the manager chooses", async () => {
+    const { id } = await createProfessional(manager, { name: "Dr. Sem Nada", locationIds: [fixture.locations.aldeota.id] });
+    expect(await getDeactivationScope(manager, id, NOW)).toEqual({ appointmentsAhead: 0, login: null, whatsapp: false, google: false });
+
+    const professional = await equipped(fixture, "Dr. Com Tudo");
+    expect(await getDeactivationScope(manager, professional.id, NOW)).toEqual({ appointmentsAhead: 0, login: "removable", whatsapp: true, google: true });
+    expect(await getDeactivationScope(manager, "nao-e-id", NOW)).toBeNull();
+  });
+
+  it("turns off what the manager chose: the login here, the WhatsApp and the Google link", async () => {
+    const professional = await equipped(fixture, "Dr. Desliga Tudo");
+
+    await deactivateProfessional(manager, professional.id, ALL, { now: NOW });
+
+    const row = await fixture.db.professional.findUniqueOrThrow({ where: { id: professional.id } });
+    expect(row).toMatchObject({ active: false, userId: null, googleConnectionId: null });
+    // The login: access to this practice ends at once, and the record is free for a new invitation.
+    expect(await getPracticeAccess(professional.user.id, fixture.practiceId)).toBeNull();
+    // The WhatsApp: the instance and its token go; the messages already sent stay in the log.
+    expect(await fixture.db.whatsappInstance.findFirst({ where: { professionalId: professional.id } })).toBeNull();
+    expect(await fixture.db.dispatch.findUniqueOrThrow({ where: { id: professional.dispatch.id } })).toMatchObject({ status: "SENT", whatsappInstanceId: null });
+    const actions = (await fixture.db.auditEvent.findMany({ where: { actorUserId: manager.user.id, occurredAt: { gte: new Date(Date.now() - 60_000) } }, select: { action: true } })).map((event) => event.action);
+    expect(actions).toEqual(expect.arrayContaining(["professional.deactivated", "membership.revoked", "whatsapp_instance.removed", "professional.google_unlinked"]));
+  });
+
+  it("keeps what the manager left unchecked", async () => {
+    const professional = await equipped(fixture, "Dr. Desliga Nada");
+
+    await deactivateProfessional(manager, professional.id, NONE, { now: NOW });
+
+    const row = await fixture.db.professional.findUniqueOrThrow({ where: { id: professional.id } });
+    expect(row).toMatchObject({ active: false, userId: professional.user.id, googleConnectionId: professional.google.connectionId });
+    expect(await getPracticeAccess(professional.user.id, fixture.practiceId)).not.toBeNull();
+    expect(await fixture.db.whatsappInstance.findFirst({ where: { professionalId: professional.id } })).not.toBeNull();
+  });
+
+  it("cancels the professional's pending invitation along with the login", async () => {
+    const { id } = await createProfessional(manager, { name: "Dr. Convidado", locationIds: [fixture.locations.aldeota.id] });
+    const invitation = await prisma.invitation.create({
+      data: { practiceId: fixture.practiceId, email: uniqueEmail("convidado"), role: "PROFESSIONAL", professionalId: id, tokenHash: `hash-${id}`, invitedByUserId: manager.user.id, expiresAt: new Date(Date.now() + 86_400_000) },
+    });
+    expect((await getDeactivationScope(manager, id, NOW))?.login).toBe("removable");
+
+    await deactivateProfessional(manager, id, ALL, { now: NOW });
+
+    expect((await prisma.invitation.findUniqueOrThrow({ where: { id: invitation.id } })).revokedAt).not.toBeNull();
+  });
+
+  it("never ends the access of someone who works here in another role", async () => {
+    const { id } = await createProfessional(manager, { name: "Dra. Também Gestora", locationIds: [fixture.locations.aldeota.id] });
+    const colleague = await contextAs(fixture, "PRACTICE_MANAGER", { professionalId: id });
+    expect((await getDeactivationScope(manager, id, NOW))?.login).toBe("kept");
+
+    await deactivateProfessional(manager, id, ALL, { now: NOW });
+
+    expect(await getPracticeAccess(colleague.user.id, fixture.practiceId)).not.toBeNull();
+    expect((await fixture.db.professional.findUniqueOrThrow({ where: { id } })).userId).toBe(colleague.user.id);
+  });
+
+  it("turns off nothing while there are appointments ahead", async () => {
+    const professional = await equipped(fixture, "Dr. Ainda Tem Agenda");
+    await appointmentAt(fixture, professional.id, fixture.locations.aldeota.id, "2026-11-11T14:00:00Z");
+    expect((await getDeactivationScope(manager, professional.id, NOW))?.appointmentsAhead).toBe(1);
+
+    expect(await code(deactivateProfessional(manager, professional.id, ALL, { now: NOW }))).toBe("professional_has_appointments");
+
+    expect(await fixture.db.professional.findUniqueOrThrow({ where: { id: professional.id } })).toMatchObject({ active: true, userId: professional.user.id });
+    expect(await fixture.db.whatsappInstance.findFirst({ where: { professionalId: professional.id } })).not.toBeNull();
+  });
+
+  it("is for the manager and the admin only", async () => {
+    const { id } = await createProfessional(manager, { name: "Dr. Protegido", locationIds: [fixture.locations.aldeota.id] });
+    for (const role of ["SECRETARY", "PROFESSIONAL"] as const) {
+      const context = await contextAs(fixture, role);
+      expect(await code(deactivateProfessional(context, id, ALL, { now: NOW }))).toBe("not_allowed");
+      expect(await code(getDeactivationScope(context, id, NOW))).toBe("not_allowed");
+    }
+    expect(await code(deactivateProfessional(await contextAs(fixture, "ORG_ADMIN"), id, ALL, { now: NOW }))).toBe("ok");
   });
 });
 

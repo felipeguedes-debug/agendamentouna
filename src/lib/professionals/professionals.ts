@@ -2,7 +2,9 @@ import { AgendaError } from "@/lib/agenda/errors";
 import { OPEN_STATUSES } from "@/lib/appointments/status";
 import type { PracticeContext } from "@/lib/auth/access";
 import { can } from "@/lib/auth/permissions";
-import { isUuid } from "@/lib/db";
+import { isUuid, prisma } from "@/lib/db";
+import type { GoogleSyncOptions } from "@/lib/google";
+import { unlinkGoogle } from "@/lib/google/connection";
 
 /**
  * The practice's professionals (PRD 11, D-91), for the manager and the admin: who attends
@@ -145,12 +147,85 @@ export async function setProfessionalLocation(context: PracticeContext, input: {
 
 /** Deactivated, a professional leaves the agenda and the booking form; the history stays. */
 export async function setProfessionalActive(context: PracticeContext, professionalId: string, active: boolean, now = new Date()) {
+  if (!active) return deactivateProfessional(context, professionalId, { login: false, whatsapp: false, google: false }, { now });
   assertManage(context);
   const professional = await findProfessional(context, professionalId);
-  if (professional.active === active) return;
-  if (!active) refuseAhead(await appointmentsAhead(context, { professionalId: professional.id }, now));
+  if (professional.active) return;
   await context.db.$transaction(async (tx) => {
-    await tx.professional.update({ where: { id: professional.id }, data: { active } });
-    await tx.auditEvent.create({ data: auditData(context, active ? "professional.reactivated" : "professional.deactivated", professional.id, ["active"]) });
+    await tx.professional.update({ where: { id: professional.id }, data: { active: true } });
+    await tx.auditEvent.create({ data: auditData(context, "professional.reactivated", professional.id, ["active"]) });
   });
+}
+
+/** What deactivating can also turn off (D-107), each one chosen by the manager. */
+export type DeactivationChoices = { login: boolean; whatsapp: boolean; google: boolean };
+
+/**
+ * The login is "removable" when it exists only to attend here: a professional's access, or an
+ * invitation still pending. Someone who also works here in another role, or administers the
+ * organization, keeps their access ("kept"): that is ended in Usuários, by the admin.
+ */
+async function loginScope(context: PracticeContext, professional: { id: string; userId: string | null }): Promise<"removable" | "kept" | null> {
+  const { db, access } = context;
+  const pending = await db.invitation.count({ where: { professionalId: professional.id, acceptedAt: null, revokedAt: null } });
+  if (!professional.userId) return pending > 0 ? "removable" : null;
+  const membership = await db.membership.findFirst({ where: { userId: professional.userId, revokedAt: null }, select: { role: true } });
+  // Base client: the organization's admins cross practices by definition.
+  const organizationAdmin = await prisma.organizationMember.count({ where: { organizationId: access.organizationId, userId: professional.userId } });
+  return organizationAdmin > 0 || (membership && membership.role !== "PROFESSIONAL") ? "kept" : "removable";
+}
+
+/** For the confirmation panel: what there is to turn off, and what would refuse it. */
+export async function getDeactivationScope(context: PracticeContext, professionalId: string, now = new Date()) {
+  assertManage(context);
+  if (!isUuid(professionalId)) return null;
+  const professional = await context.db.professional.findFirst({ where: { id: professionalId }, select: { id: true, userId: true, googleConnectionId: true } });
+  if (!professional) return null;
+  return {
+    appointmentsAhead: await appointmentsAhead(context, { professionalId: professional.id }, now),
+    login: await loginScope(context, professional),
+    whatsapp: (await context.db.whatsappInstance.count({ where: { professionalId: professional.id } })) > 0,
+    google: Boolean(professional.googleConnectionId),
+  };
+}
+
+/**
+ * Deactivates a professional and, as the manager chose in the panel (D-107), what was theirs
+ * in this practice: the login here (with a pending invitation), the WhatsApp instance with its
+ * token, and the Google link. Refused while there are appointments ahead, before anything
+ * changes. Coming back is reactivating, then a new invitation, instance and link.
+ */
+export async function deactivateProfessional(context: PracticeContext, professionalId: string, choices: DeactivationChoices, options: GoogleSyncOptions = {}) {
+  assertManage(context);
+  const now = options.now ?? new Date();
+  const professional = await findProfessional(context, professionalId);
+  if (!professional.active) return;
+  refuseAhead(await appointmentsAhead(context, { professionalId: professional.id }, now));
+  const endLogin = choices.login && (await loginScope(context, professional)) === "removable";
+  const userId = professional.userId;
+
+  await context.db.$transaction(async (tx) => {
+    await tx.professional.update({ where: { id: professional.id }, data: { active: false, ...(endLogin ? { userId: null } : {}) } });
+    await tx.auditEvent.create({ data: auditData(context, "professional.deactivated", professional.id, endLogin && userId ? ["active", "userId"] : ["active"]) });
+
+    if (endLogin) {
+      await tx.invitation.updateMany({ where: { professionalId: professional.id, acceptedAt: null, revokedAt: null }, data: { revokedAt: now } });
+      const membership = userId ? await tx.membership.findFirst({ where: { userId, revokedAt: null, role: "PROFESSIONAL" } }) : null;
+      if (membership) {
+        await tx.membership.update({ where: { id: membership.id }, data: { revokedAt: now } });
+        await tx.auditEvent.create({ data: { ...auditData(context, "membership.revoked", membership.id, ["revokedAt"]), entityType: "Membership" } });
+      }
+    }
+
+    const instance = choices.whatsapp ? await tx.whatsappInstance.findFirst({ where: { professionalId: professional.id }, select: { id: true } }) : null;
+    if (instance) {
+      // The messages already sent stay in the log, without the instance that is gone.
+      await tx.dispatch.updateMany({ where: { whatsappInstanceId: instance.id }, data: { whatsappInstanceId: null } });
+      await tx.whatsappInstance.delete({ where: { id: instance.id } });
+      await tx.auditEvent.create({ data: { ...auditData(context, "whatsapp_instance.removed", instance.id, ["tokenEncrypted"]), entityType: "WhatsappInstance" } });
+    }
+  });
+
+  // After the commit: it deletes the practice's calendar at Google, which a transaction cannot undo.
+  if (choices.google && professional.googleConnectionId) await unlinkGoogle(context, professional.id, options);
 }

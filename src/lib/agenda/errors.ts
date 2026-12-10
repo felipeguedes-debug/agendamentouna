@@ -64,6 +64,7 @@ export const AGENDA_ERROR_TEXT = {
   step_unavailable: "Esse passo não está na régua deste agendamento.",
   invalid_email: "Informe um e-mail válido.",
   email_required: "O profissional não tem login: informe o e-mail para onde vai o link.",
+  email_failed: "Não foi possível enviar o e-mail com o link, então ele não vale. Tente de novo em alguns minutos; se continuar, avise quem cuida do sistema.",
   not_linked: "O profissional não tem Google Agenda vinculado.",
   already_resolved: "Essa pendência já foi resolvida ou mudou. Atualize a página.",
   crm_token_required: "Informe o token do FlwChat.",

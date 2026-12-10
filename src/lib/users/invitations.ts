@@ -9,6 +9,7 @@ import { ROLE_LABELS } from "@/lib/domain/labels";
 import { getEmailSender, type EmailMessage, type EmailSender } from "@/lib/email/sender";
 import { appBaseUrl } from "@/lib/env";
 import { TERMS_VERSION } from "@/lib/legal/terms";
+import { recordHandledError } from "@/lib/observability/errors";
 import { UsersError } from "./errors";
 
 /**
@@ -132,9 +133,11 @@ export async function createInvitation(
   try {
     await (deps.emailSender ?? getEmailSender()).send(invitationEmail({ to: email, practiceName: access.practiceName, invitedBy: user.name, roleLabel: ROLE_LABELS[input.role], token, baseUrl }));
   } catch (error) {
-    // Nobody received the link, so the invitation must not stay pending.
+    // Nobody received the link, so the invitation must not stay pending. The person who
+    // invited sees why, instead of the server's error page.
     await db.invitation.update({ where: { id: invitation.id }, data: { revokedAt: new Date() } });
-    throw error;
+    await recordHandledError(access.practiceId, "invitation.email", error);
+    throw new UsersError("email_failed", "The invitation email did not go out");
   }
   return { invitationId: invitation.id, expiresAt: invitation.expiresAt };
 }

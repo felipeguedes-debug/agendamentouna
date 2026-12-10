@@ -52,6 +52,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "google_link.sent": "Enviou o link de vínculo do Google",
   "whatsapp_instance.registered": "Registrou a instância de WhatsApp",
   "whatsapp_instance.updated": "Alterou a instância de WhatsApp",
+  "whatsapp_instance.removed": "Removeu a instância de WhatsApp",
   "crm.connected": "Conectou a SynkronosCRM",
   "crm.disconnected": "Desconectou a SynkronosCRM",
   "crm.webhook_registered": "Registrou o webhook da SynkronosCRM",

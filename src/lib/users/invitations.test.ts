@@ -131,6 +131,27 @@ describe("createInvitation", () => {
   it("rejects an invalid email", async () => {
     await expect(invite(manager, { email: "sem-arroba" })).rejects.toBeInstanceOf(UsersError);
   });
+
+  it("cancels the invitation and explains when the email does not go out", async () => {
+    const invited = uniqueEmail("no-mail");
+    const failing = {
+      send: async () => {
+        throw Object.assign(new Error(`Invalid login: 535 while sending to ${invited}`), { code: "EAUTH" });
+      },
+    };
+
+    await expect(
+      createInvitation(await contextOf(manager), { email: invited, role: "SECRETARY" }, { emailSender: failing }),
+    ).rejects.toMatchObject({ code: "email_failed" });
+
+    const row = await prisma.invitation.findFirstOrThrow({ where: { email: invited } });
+    expect(row.revokedAt).not.toBeNull();
+    // On the operation's panel (D-101), without the message, which carries the address.
+    const errors = await prisma.serverError.findMany({ where: { practiceId, route: "invitation.email" } });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ source: "action", errorName: "Error" });
+    expect(JSON.stringify(errors)).not.toContain(invited);
+  });
 });
 
 describe("getInvitation", () => {

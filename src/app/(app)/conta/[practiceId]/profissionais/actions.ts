@@ -8,7 +8,14 @@ import { saveWhatsappInstance } from "@/lib/cadence/instance-setup";
 import { unlinkGoogle } from "@/lib/google/connection";
 import { createOwnLinkRequest, sendGoogleLink } from "@/lib/google/link";
 import { saveBusyCalendars, setAllDayEventsBlock } from "@/lib/google/profile";
-import { createProfessional, renameProfessional, setProfessionalActive, setProfessionalLocation } from "@/lib/professionals/professionals";
+import {
+  createProfessional,
+  deactivateProfessional,
+  renameProfessional,
+  setProfessionalActive,
+  setProfessionalLocation,
+  type DeactivationChoices,
+} from "@/lib/professionals/professionals";
 
 /**
  * Server Actions of the professional's profile (D-23, D-59, D-60), used by the
@@ -55,6 +62,18 @@ export async function setProfessionalLocationAction(practiceId: string, input: {
   const context = await requirePracticePermission(practiceId, MANAGE);
   try {
     await setProfessionalLocation(context, input);
+  } catch (error) {
+    return manageFailure(error);
+  }
+  refresh();
+  return {};
+}
+
+/** The panel's confirmation (D-107): the professional and what the manager left checked. */
+export async function deactivateProfessionalAction(practiceId: string, professionalId: string, choices: DeactivationChoices): Promise<ProfileActionResult> {
+  const context = await requirePracticePermission(practiceId, MANAGE);
+  try {
+    await deactivateProfessional(context, professionalId, { login: choices.login === true, whatsapp: choices.whatsapp === true, google: choices.google === true });
   } catch (error) {
     return manageFailure(error);
   }

@@ -17,12 +17,15 @@ export function ProfessionalSetup({
   professional,
   hoursHref,
   inviteHref,
+  deactivateHref,
 }: {
   practiceId: string;
   professional: { id: string; name: string; active: boolean; hasLogin: boolean; locations: Location[] };
   hoursHref: string;
   /** The Usuários screen, when this role may invite a professional. */
   inviteHref: string | null;
+  /** The confirmation panel, where the manager chooses what leaves along (D-107). */
+  deactivateHref: string;
 }) {
   const [name, setName] = useState(professional.name);
   const [result, setResult] = useState<ProfileActionResult>({});
@@ -66,15 +69,15 @@ export function ProfessionalSetup({
           {!professional.hasLogin && !inviteHref ? "Quem convida um profissional é o admin da organização." : null}
         </p>
         <div>
-          <Button
-            type="button"
-            variant={professional.active ? "destructive" : "outline"}
-            size="lg"
-            disabled={pending}
-            onClick={() => run(() => setProfessionalActiveAction(practiceId, professional.id, !professional.active))}
-          >
-            {professional.active ? "Desativar profissional" : "Reativar profissional"}
-          </Button>
+          {professional.active ? (
+            <Link href={deactivateHref} scroll={false} className={buttonVariants({ variant: "destructive", size: "lg" })}>
+              Desativar profissional
+            </Link>
+          ) : (
+            <Button type="button" variant="outline" size="lg" disabled={pending} onClick={() => run(() => setProfessionalActiveAction(practiceId, professional.id, true))}>
+              Reativar profissional
+            </Button>
+          )}
         </div>
       </section>
 

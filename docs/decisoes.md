@@ -130,6 +130,8 @@ D-01 a D-25 correspondem, na mesma ordem, aos pontos da revisão do PRD. D-26 e 
 | D-104 | Repositório público | Decidida |
 | D-105 | Check numa sessão na nuvem | Decidida |
 | D-106 | Aviso dos termos antes do login | Decidida; texto provisório |
+| D-107 | Desativar o profissional com o que era dele na conta | Decidida |
+| D-108 | E-mail que não sai e tela de erro | Decidida |
 
 ### D-01 · Login com Google separado do vínculo da agenda
 
@@ -1478,3 +1480,34 @@ Decisões tomadas para deixar o código publicável na Vercel com Supabase. Nada
 - **Testes:** `src/lib/legal/notice.test.ts`, `src/app/login/page.test.ts`, `src/app/login/actions.test.ts`, `src/proxy.test.ts` e `src/app/public-pages.test.ts`. No build de produção, `e2e/publicas.spec.ts` (aparelho novo, recusar, aceitar, voltar sem aviso e manter a página pedida) e `e2e/status.spec.ts` (307 em `/`, 200 em `/inicio`). Os outros fluxos do e2e começam com o aviso aceito (`e2e/notice.ts`, em `playwright.config.ts`), e quem limpa os cookies para trocar de pessoa o devolve, como o mesmo aparelho guardaria.
 - **Não conferido:** se o Google aceita `/inicio` como página inicial, o que só a verificação diz; o aviso num celular real e na PWA instalada. No Chromium, o `/pwa` sem sessão passa pelo login com o aviso e volta ao `/pwa` depois.
 - **No PRD:** seção 3 (requisito 3), seção 11.
+
+### D-107 · Desativar o profissional com o que era dele na conta
+
+- **Status:** Decidida em 10/12/2026, por Felipe Guedes, entre as opções levadas a ele: desligar junto o login nesta conta, o WhatsApp da régua e o Google Agenda, num painel de confirmação com uma caixa para cada item, já marcada.
+- **Pedido:** desativar o profissional e o ambiente dele, sempre perguntando ao gestor da conta.
+- **Antes:** "Desativar profissional" era um clique, sem confirmação, e só tirava o profissional da agenda e do agendamento (D-91). O login, a instância e o vínculo com o Google continuavam.
+- **Decisão:**
+  - **O botão abre um painel** (`?desativar=1`, D-83). Ele diz que o profissional sai da agenda e do agendamento e que o histórico fica, e lista o que existe para desligar, cada item já marcado: o gestor desmarca o que fica. Com agendamento pela frente, o painel diz quantos e não deixa confirmar. A regra continua no servidor, checada antes de qualquer mudança.
+  - **Login nesta conta:** o acesso de profissional termina na hora (`Membership.revokedAt`, como "Desligar" em Usuários), o convite pendente para o cadastro é cancelado e o cadastro fica sem usuário, livre para um convite novo. As outras contas da pessoa não mudam.
+  - **Só sai o login que existe para atender.** Quem também trabalha na conta em outro papel ou administra a organização continua com o acesso, e o painel diz que isso se faz em Usuários, pelo admin.
+  - **O gestor encerra esse login** junto com a desativação, embora convide só secretárias (PRD 3): um login de profissional com o cadastro inativo não tem o que mostrar. Para voltar, o admin convida de novo.
+  - **WhatsApp da régua:** a instância e o token saem do banco. Os disparos já enviados continuam no log, sem a instância: `Dispatch.whatsappInstanceId` vira nulo, porque a chave estrangeira não deixa apagar a instância com disparos. A instância na WhatsAPI não é apagada, o que se faz no painel dela. Para voltar, cadastra-se de novo (D-94).
+  - **Google Agenda:** o mesmo desvincular do perfil (`unlinkGoogle`, D-59), que apaga no Google o calendário da conta. Roda depois do commit, porque o Google não volta atrás com a transação.
+  - **Reativar** continua um clique e não traz de volta o que foi desligado.
+  - **Na trilha:** `professional.deactivated`, `membership.revoked`, `whatsapp_instance.removed` (novo) e `professional.google_unlinked`.
+- **Código:** `deactivateProfessional` e `getDeactivationScope` (`src/lib/professionals/professionals.ts`); o painel em `profissionais/_profissionais/deactivate-panel.tsx`.
+- **Testes:** `src/lib/professionals/professionals.test.ts`, `profissionais/page.test.ts` e o fluxo de profissionais de `e2e/telas.spec.ts`.
+- **No PRD:** seção 3 (tabela de papéis e requisito 5) e seção 11.
+
+### D-108 · E-mail que não sai e tela de erro
+
+- **Status:** Decidida em 10/12/2026, na correção pedida por Felipe Guedes, que viu a página de erro do servidor ao convidar uma secretária.
+- **Problema:** o Gmail da produção recusou o usuário e a senha de app (SMTP 535), como mostrou o registro da Vercel. O convite já era cancelado, mas o erro voltava cru para a Server Action, e o Next mostrava a página padrão, em inglês e sem caminho de volta. O app não tinha `error.tsx`.
+- **Decisão:**
+  - **E-mail que não sai vira mensagem na tela.** No convite, o convite é cancelado, como antes. No link do Google enviado pelo gestor, o link vence na hora. Nos dois, a tela diz que o e-mail não saiu e que nada ficou valendo.
+  - **O erro vai para o painel da operação** por `recordHandledError` (`src/lib/observability/errors.ts`): o lugar (`invitation.email`, `google_link.email`) e o tipo, nunca a mensagem, que traz o endereço (D-101). O erro inteiro fica no registro da plataforma.
+  - **Tela de erro própria:** `src/app/error.tsx` e `conta/[practiceId]/error.tsx`, que mantém o menu da conta. Diz "Algo deu errado" e oferece Tentar de novo, Voltar e Ir para o início, com o código do erro (o `digest` do Next) para achar no registro. Nunca a mensagem.
+  - **Não mudou:** a senha esquecida, que o Better Auth responde, e o aviso de instância desconectada, que é job e já fica no registro.
+  - **O que resolve em produção é configuração:** uma senha de app nova do Gmail em `GMAIL_APP_PASSWORD`, no ambiente Production da Vercel, e um novo deploy.
+- **Testes:** `src/lib/users/invitations.test.ts`, `src/lib/google/link.test.ts`, `src/lib/observability/errors.test.ts` e `src/components/error-screen.test.ts`.
+- **No PRD:** seção 7 (Observabilidade).

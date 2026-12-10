@@ -4,8 +4,26 @@ import { forPractice, prisma } from "@/lib/db";
 import { addMember, createPractice, createUser, interruption, setRequestCookie, signIn } from "../../../../../../tests/helpers/auth";
 import ProfessionalsPage from "./page";
 import ProfessionalPage from "./[professionalId]/page";
+import { DeactivateProfessionalPanel } from "./_profissionais/deactivate-panel";
 
 vi.mock("next/headers");
+
+type Element = { type?: unknown; props?: { children?: unknown } & Record<string, unknown> };
+
+/** The first element of `type` in what a server page returned, without rendering it. */
+function findElement(node: unknown, type: unknown): Element | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findElement(child, type);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!node || typeof node !== "object") return null;
+  const element = node as Element;
+  if (element.type === type) return element;
+  return findElement(element.props?.children, type);
+}
 
 // Professionals and their Google link (PRD 3: "Usuários e Google Agenda"; D-23):
 // the manager and the organization admin; not the secretary, not the professional,
@@ -42,6 +60,15 @@ describe("professionals screens", () => {
       expect(await interruption(ProfessionalsPage({ params: Promise.resolve({ practiceId }), searchParams: Promise.resolve({}) }))).toBe("forbidden");
       expect(await interruption(ProfessionalPage({ params: Promise.resolve({ practiceId, professionalId }), searchParams: Promise.resolve({}) }))).toBe("forbidden");
     }
+  });
+
+  it("open the deactivation panel over the profile, with what there is to turn off (D-107)", async () => {
+    await signInAs("PRACTICE_MANAGER");
+    const page = (desativar?: string) => ProfessionalPage({ params: Promise.resolve({ practiceId, professionalId }), searchParams: Promise.resolve(desativar ? { desativar } : {}) });
+
+    const panel = findElement(await page("1"), DeactivateProfessionalPanel);
+    expect(panel?.props).toMatchObject({ scope: { appointmentsAhead: 0, login: null, whatsapp: false, google: false } });
+    expect(findElement(await page(), DeactivateProfessionalPanel)).toBeNull();
   });
 
   it("answer 404 for a professional that is not there", async () => {

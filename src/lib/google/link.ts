@@ -7,6 +7,7 @@ import { AgendaError } from "@/lib/agenda/errors";
 import { getEmailSender, type EmailSender } from "@/lib/email/sender";
 import { detachProfessional, dropConnectionIfUnused, googleApiFor } from "./connection";
 import { appBaseUrl } from "@/lib/env";
+import { recordHandledError } from "@/lib/observability/errors";
 import { allowedGoogleAccounts, googleMode, googleProvider, googleRedirectUri, type GoogleSyncOptions } from "./index";
 import { CALENDAR_SCOPES } from "./provider";
 import { requestConnectionSync } from "./queue";
@@ -82,22 +83,35 @@ export async function sendGoogleLink(
   if (!EMAIL.test(email)) throw new AgendaError("invalid_email", "Invalid email");
 
   const token = randomToken();
-  await db.$transaction(async (tx) => {
-    await tx.googleLinkRequest.create({
+  const request = await db.$transaction(async (tx) => {
+    const created = await tx.googleLinkRequest.create({
       data: { practiceId: access.practiceId, professionalId: professional.id, tokenHash: hashToken(token), sentToEmail: email, createdByUserId: user.id, expiresAt: new Date(now.getTime() + LINK_TTL_MS) },
     });
     await tx.auditEvent.create({
       data: { practiceId: access.practiceId, actorType: "USER", actorUserId: user.id, action: "google_link.sent", entityType: "Professional", entityId: professional.id, changedFields: [] },
     });
+    return created;
   });
   const url = linkUrl(token);
-  await (deps.emailSender ?? getEmailSender()).send({
+  try {
+    await sendLinkEmail(deps.emailSender ?? getEmailSender(), { email, url, practiceName: access.practiceName, professionalName: professional.name });
+  } catch (error) {
+    // Nobody received the link, so it must not stay valid; the manager sees why.
+    await db.googleLinkRequest.update({ where: { id: request.id }, data: { expiresAt: now } });
+    await recordHandledError(access.practiceId, "google_link.email", error);
+    throw new AgendaError("email_failed", "The link email did not go out");
+  }
+  return { url, sentTo: email };
+}
+
+function sendLinkEmail(sender: EmailSender, { email, url, practiceName, professionalName }: { email: string; url: string; practiceName: string; professionalName: string }) {
+  return sender.send({
     to: email,
-    subject: `Vincule seu Google Agenda à agenda de ${access.practiceName}`,
+    subject: `Vincule seu Google Agenda à agenda de ${practiceName}`,
     text: [
       "Olá,",
       "",
-      `${access.practiceName} pede acesso ao Google Agenda de ${professional.name} para mostrar os atendimentos num calendário próprio, "${access.practiceName}", e para trazer os seus compromissos do Google como horários ocupados (só o horário, sem o conteúdo).`,
+      `${practiceName} pede acesso ao Google Agenda de ${professionalName} para mostrar os atendimentos num calendário próprio, "${practiceName}", e para trazer os seus compromissos do Google como horários ocupados (só o horário, sem o conteúdo).`,
       "",
       "Para autorizar, abra o link abaixo e entre com a sua conta Google:",
       url,
@@ -105,7 +119,6 @@ export async function sendGoogleLink(
       "O link vale por 7 dias e funciona uma vez.",
     ].join("\n"),
   });
-  return { url, sentTo: email };
 }
 
 /** The professional links their own Google from the profile: a short request for the same flow. */
