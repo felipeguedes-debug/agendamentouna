@@ -161,10 +161,16 @@ test("the scripts of a signed-in page carry the nonce of its answer and nothing 
   const answer = await page.goto(practicePath);
   const nonce = /'nonce-([^']+)'/.exec(answer?.headers()["content-security-policy"] ?? "")?.[1];
   expect(nonce).toBeTruthy();
+  // Every script the server wrote into the HTML carries the nonce of its answer.
+  const written = [...((await answer?.text()) ?? "").matchAll(/<script\b[^>]*>/g)].map((tag) => /\snonce="([^"]*)"/.exec(tag[0])?.[1] ?? "");
+  expect(written.length).toBeGreaterThan(0);
+  expect(new Set(written)).toEqual(new Set([nonce]));
+  // What Next loads afterwards, as the error screen (D-108), is inserted by those scripts and
+  // runs by 'strict-dynamic', without a nonce: only the app's own chunks may be like that.
   // The browser hides a nonce from the attribute, and keeps it in the property.
-  const nonces = await page.locator("script").evaluateAll((scripts) => scripts.map((script) => (script as HTMLScriptElement).nonce));
-  expect(nonces.length).toBeGreaterThan(0);
-  expect(new Set(nonces)).toEqual(new Set([nonce]));
+  const scripts = await page.locator("script").evaluateAll((elements) => elements.map((element) => ({ nonce: (element as HTMLScriptElement).nonce, src: (element as HTMLScriptElement).src })));
+  const origin = new URL(page.url()).origin;
+  for (const script of scripts.filter((each) => each.nonce !== nonce)) expect(script.src.startsWith(`${origin}/_next/static/chunks/`), `a script without the nonce: ${script.src}`).toBe(true);
 
   // React is alive: the panel opens by a click, and the screens below load their scripts.
   await page.goto(`${practicePath}/configuracoes`);

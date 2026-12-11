@@ -26,7 +26,7 @@ async function signIn(page: Page, email: string) {
 
 test("the manager reads the indicators, with Sem baixa apart and no number for what was not measured", async ({ page }) => {
   await signIn(page, PWA_MANAGER_EMAIL);
-  await page.getByRole("link", { name: "Indicadores" }).click();
+  await page.getByRole("link", { name: "Indicadores", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Indicadores", level: 1 })).toBeVisible();
 
   await page.getByRole("link", { name: "7 dias" }).click();
@@ -49,7 +49,7 @@ test("the manager reads the indicators, with Sem baixa apart and no number for w
 
 test("the secretary has no such screen (403), and no menu entry for it", async ({ page }) => {
   const practicePath = await signIn(page, PWA_SECRETARY_EMAIL);
-  await expect(page.getByRole("link", { name: "Indicadores" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Indicadores", exact: true })).toHaveCount(0);
   const response = await page.goto(`${practicePath}/indicadores`);
   expect(response?.status()).toBe(403);
 });
