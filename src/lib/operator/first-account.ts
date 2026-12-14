@@ -3,6 +3,8 @@ import { isUuid, prisma } from "@/lib/db";
 import { getEmailSender, type EmailSender } from "@/lib/email/sender";
 import { appBaseUrl } from "@/lib/env";
 import { TIME_ZONES } from "@/lib/locations/locations";
+import { insertPracticeWithLocation } from "@/lib/practices/create";
+import { practiceNameTaken } from "@/lib/practices/names";
 import { hashInvitationToken, INVITATION_TTL_DAYS, invitationEmail, invitationLink, isValidEmail, normalizeEmail } from "@/lib/users/invitations";
 
 /**
@@ -51,13 +53,9 @@ type Transaction = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 const systemEvent = (practiceId: string, action: string, entityType: string, entityId: string, changedFields: string[]) => ({ practiceId, actorType: "SYSTEM" as const, action, entityType, entityId, changedFields });
 
-async function createPracticeWithLocation(tx: Transaction, organizationId: string, input: ReturnType<typeof cleanPractice>) {
-  const practice = await tx.practice.create({ data: { organizationId, name: input.practice } });
-  const location = await tx.location.create({ data: { practiceId: practice.id, name: input.location, address: input.address, timeZone: input.timeZone } });
-  await tx.auditEvent.createMany({
-    data: [systemEvent(practice.id, "practice.created", "Practice", practice.id, ["name"]), systemEvent(practice.id, "location.created", "Location", location.id, ["name", "address", "timeZone"])],
-  });
-  return practice;
+/** The same practice and first location the admin's screen creates (D-111), signed by the system. */
+function createPracticeWithLocation(tx: Transaction, organizationId: string, input: ReturnType<typeof cleanPractice>) {
+  return insertPracticeWithLocation(tx, organizationId, { practiceName: input.practice, locationName: input.location, address: input.address, timeZone: input.timeZone }, { actorType: "SYSTEM" });
 }
 
 async function createAdminInvitation(tx: Transaction, practiceId: string, email: string, now: Date) {
@@ -110,6 +108,7 @@ export async function addPracticeToOrganization(input: PracticeInput & { organiz
   const found = await organizationsNamed(name);
   if (found.length === 0) throw new OperatorError(`A organização "${name}" não existe.`);
   if (found.length > 1) throw new OperatorError(`Há mais de uma organização com o nome "${name}". Corrija no banco antes de seguir.`);
+  if (await practiceNameTaken(found[0].id, practiceInput.practice)) throw new OperatorError(`Já existe outra conta com o nome "${practiceInput.practice}" nesta organização.`);
   const practice = await prisma.$transaction((tx) => createPracticeWithLocation(tx, found[0].id, practiceInput));
   return { organizationId: found[0].id, practiceId: practice.id };
 }

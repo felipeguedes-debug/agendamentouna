@@ -214,6 +214,15 @@ describe("addPracticeToOrganization", () => {
     expect(actions).toEqual(expect.arrayContaining([{ action: "practice.created", actorType: "SYSTEM" }, { action: "location.created", actorType: "SYSTEM" }]));
   });
 
+  // The same rule as the admin's screen and the rename (D-109, D-111).
+  it("refuses the name of another practice of the organization, ignoring case", async () => {
+    const { organizationId } = await create();
+    const organization = (await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } })).name;
+    const twin = { organization, location: "Unidade", address: "Rua Teste, 1", timeZone: "America/Fortaleza" };
+    await addPracticeToOrganization({ ...twin, practice: "Clínica Repetida" });
+    await expect(addPracticeToOrganization({ ...twin, practice: "clínica repetida" })).rejects.toThrow(/Já existe outra conta/);
+  });
+
   it("refuses an organization that does not exist", async () => {
     await expect(addPracticeToOrganization({ organization: `Nenhuma ${randomUUID()}`, practice: "X", location: "Y", address: "Z", timeZone: "America/Fortaleza" })).rejects.toThrow(/não existe/);
   });

@@ -56,7 +56,7 @@ export const PERMISSIONS = [
   // Not in the table (D-40): account settings (D-23) and the audit trail (PRD 3, req. 4).
   "practice-settings:edit",
   "audit:view",
-  // The organization's name, at the top of every screen of its practices (D-109).
+  // The organization itself: its name at the top of every screen (D-109) and its practices (D-111).
   "organization:edit",
 ] as const;
 

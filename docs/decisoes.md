@@ -134,6 +134,7 @@ D-01 a D-25 correspondem, na mesma ordem, aos pontos da revisão do PRD. D-26 e 
 | D-108 | E-mail que não sai e tela de erro | Decidida |
 | D-109 | A organização no topo, o nome da conta na tela e unidade sem profissional desativado | Decidida |
 | D-110 | Tipo de atendimento por profissional e unidade, e lista de profissionais sem os desativados | Decidida |
+| D-111 | O admin da organização cria conta pela tela | Decidida |
 
 ### D-01 · Login com Google separado do vínculo da agenda
 
@@ -1546,3 +1547,22 @@ Decisões tomadas para deixar o código publicável na Vercel com Supabase. Nada
 - **Junto:** a nova tentativa da transação serializável não reconhecia o conflito que o Postgres acusa no commit. O adaptador do Prisma o entrega como `TransactionWriteConflict`, sem o P2034. Dois agendamentos simultâneos no mesmo horário davam erro em vez de "Horário ocupado". O teste que já cobria isso falhava no `main`, e agora passa.
 - **Testes:** `src/lib/appointment-types/offering.test.ts`, `appointment-types.test.ts`, `conta/[practiceId]/profissionais/page.test.ts`, `src/lib/appointments/appointments.test.ts` e o fluxo de profissional em `e2e/telas.spec.ts`.
 - **No PRD:** seção 4 (Quem atende e onde, Valor, Agendamento) e seção 11 (Tipos de atendimento, Perfil do profissional).
+
+### D-111 · O admin da organização cria conta pela tela
+
+- **Status:** Decidida em 14/12/2026, a pedido de Felipe Guedes, para implantar contas novas sem o comando do operador.
+- **Problema:**
+  - Conta nova numa organização só nascia por `conta:criar --acrescentar` (D-93). O comando é rodado na máquina de quem opera, com as variáveis de produção baixadas da Vercel num arquivo.
+  - Cada implantação passava a depender de alguém com acesso ao banco, e de segredos de produção fora da Vercel.
+- **Decisão** (`src/lib/practices/create.ts`, tela `/conta/[id]/contas`, Configurações › Consultório):
+  - **Só o admin da organização** cria, pela permissão `organization:edit` (D-109), que passa a cobrir as contas da organização. Gestor, secretária e profissional não veem a tela.
+  - **A conta nasce com a primeira unidade:** nome, endereço e fuso, como no comando, porque o fuso da agenda vem dela (D-41). Tipos, profissionais, usuários e o resto se cadastram nas telas da conta nova, para onde o admin vai ao criar.
+  - **O admin entra na hora,** como admin de todas as contas da organização (D-39). Não há convite.
+  - **O nome não repete outra conta da organização,** sem diferenciar maiúsculas, como ao renomear (D-109). O comando `--acrescentar` passou a recusar o nome repetido também.
+  - **A tela lista as contas da organização,** com a atual marcada e as outras com link para abrir.
+  - **Cliente base:** a conta nova fica fora da conta em que o admin está, então é gravada pelo cliente base, com comentário. A tela e o comando usam o mesmo `insertPracticeWithLocation`.
+  - **Auditoria:** a trilha da conta nova começa com `practice.created` e `location.created`, com o admin como autor e só os nomes dos campos. Pelo comando, o autor continua sendo o sistema.
+  - **O formulário guarda o que foi digitado** quando o nome é recusado.
+- **O que continua com o operador:** a primeira organização de um banco vazio e o convite do primeiro admin (D-93), porque antes disso não há admin para usar a tela.
+- **Testes:** `src/lib/practices/create.test.ts`, `src/lib/operator/first-account.test.ts`, `conta/[practiceId]/contas/page.test.ts` e `conta/sections.test.ts`. O e2e não tem admin de organização, e o fluxo foi conferido no servidor local.
+- **No PRD:** seção 3 (requisito 3) e seção 11 (Contas da organização, Configurações).

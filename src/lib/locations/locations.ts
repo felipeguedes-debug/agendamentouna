@@ -51,14 +51,20 @@ export async function listLocations(context: PracticeContext) {
 
 export type LocationInput = { id?: string; name: string; address: string; timeZone: string };
 
-export async function saveLocation(context: PracticeContext, input: LocationInput, now = new Date()) {
-  assertSettings(context);
-  const { db, access } = context;
+/** A location's fields, here and in a new practice's first location (D-111). */
+export function cleanLocationFields(input: Pick<LocationInput, "name" | "address" | "timeZone">) {
   const name = input.name.trim();
   const address = input.address.trim();
   if (!name || name.length > MAX_NAME) throw new AgendaError("location_name_required", "A location needs a name");
   if (!address || address.length > MAX_ADDRESS) throw new AgendaError("location_address_required", "A location needs an address");
   if (!TIME_ZONES.some((zone) => zone.value === input.timeZone)) throw new AgendaError("invalid_time_zone", "Unknown time zone");
+  return { name, address, timeZone: input.timeZone };
+}
+
+export async function saveLocation(context: PracticeContext, input: LocationInput, now = new Date()) {
+  assertSettings(context);
+  const { db, access } = context;
+  const { name, address } = cleanLocationFields(input);
 
   if (!input.id) {
     const created = await db.$transaction(async (tx) => {

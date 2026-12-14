@@ -24,6 +24,23 @@ function cleanName(value: string, missing: "practice_name_required" | "organizat
   return name;
 }
 
+/** A practice's name, as the screen and the operator's command take it (D-109, D-111). */
+export function cleanPracticeName(value: string) {
+  return cleanName(value, "practice_name_required");
+}
+
+/**
+ * Whether another practice of the organization already has the name, ignoring case, so the
+ * selector at the top never shows two alike. The other practices lie outside any one
+ * practice: the base client reads only whether such a name exists.
+ */
+export async function practiceNameTaken(organizationId: string, name: string, exceptPracticeId?: string) {
+  const twins = await prisma.practice.count({
+    where: { organizationId, name: { equals: name, mode: "insensitive" }, ...(exceptPracticeId ? { id: { not: exceptPracticeId } } : {}) },
+  });
+  return twins > 0;
+}
+
 function auditData(context: PracticeContext, action: string, entityType: string, entityId: string) {
   return { practiceId: context.access.practiceId, actorType: "USER" as const, actorUserId: context.user.id, action, entityType, entityId, changedFields: ["name"] };
 }
@@ -41,14 +58,13 @@ export async function getPracticeNames(context: PracticeContext): Promise<Practi
 
 export async function renamePractice(context: PracticeContext, value: string) {
   assertSettings(context);
-  const name = cleanName(value, "practice_name_required");
+  const name = cleanPracticeName(value);
   const { access, db } = context;
   const current = await db.practice.findFirstOrThrow({ select: { name: true } });
   if (current.name === name) return;
-  // The other practices of the organization lie outside this one: the base client reads only
-  // whether one of them already has the name, so the selector never shows two alike.
-  const twins = await prisma.practice.count({ where: { organizationId: access.organizationId, id: { not: access.practiceId }, name: { equals: name, mode: "insensitive" } } });
-  if (twins > 0) throw new AgendaError("practice_name_taken", "Another practice of the organization has this name");
+  if (await practiceNameTaken(access.organizationId, name, access.practiceId)) {
+    throw new AgendaError("practice_name_taken", "Another practice of the organization has this name");
+  }
   await db.$transaction(async (tx) => {
     await tx.practice.update({ where: { id: access.practiceId }, data: { name } });
     await tx.auditEvent.create({ data: auditData(context, "practice.renamed", "Practice", access.practiceId) });

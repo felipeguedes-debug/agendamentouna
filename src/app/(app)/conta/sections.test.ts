@@ -21,6 +21,15 @@ describe("practice sections", () => {
       ["Equipe", ["Profissionais", "Usuários"]],
       ["Consultório", ["Nome da conta", "Unidades e horários", "Segurança e integrações", "Saúde da operação", "Trilha de auditoria"]],
     ]);
+    // The organization's admin also sees its practices (D-111).
+    expect(groups("ORG_ADMIN").find(([group]) => group === "Consultório")?.[1]).toEqual([
+      "Nome da conta",
+      "Contas da organização",
+      "Unidades e horários",
+      "Segurança e integrações",
+      "Saúde da operação",
+      "Trilha de auditoria",
+    ]);
     expect(groups("SECRETARY")).toEqual([["Atendimento", ["Tipos de atendimento"]]]);
     expect(groups("PROFESSIONAL")).toEqual([["Atendimento", ["Tipos de atendimento"]]]);
   });
