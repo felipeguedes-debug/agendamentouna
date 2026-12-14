@@ -75,6 +75,16 @@ describe("locations", () => {
     expect(list.find((row) => row.id === fixture.locations.aldeota.id)?.professionals).toEqual(["Dr. Bruno Teste", "Dra. Ana Teste"]);
   });
 
+  // A deactivated professional keeps the link, for the history, but no longer works there (D-109).
+  it("leaves a deactivated professional out of the list", async () => {
+    const gone = await prisma.professional.create({ data: { practiceId: fixture.practiceId, name: "Dr. Desativado Teste", active: false } });
+    await prisma.professionalLocation.create({ data: { practiceId: fixture.practiceId, professionalId: gone.id, locationId: fixture.locations.aldeota.id } });
+
+    const list = await listLocations(manager);
+
+    expect(list.find((row) => row.id === fixture.locations.aldeota.id)?.professionals).toEqual(["Dr. Bruno Teste", "Dra. Ana Teste"]);
+  });
+
   it("deactivates a location but never the last active one", async () => {
     const lonely = await createAgendaFixture("Consultório de uma unidade");
     const context = await contextAs(lonely, "PRACTICE_MANAGER");

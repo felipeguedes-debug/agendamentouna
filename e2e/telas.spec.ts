@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { E2E_PASSWORD, fortalezaDay, MANAGER_EMAIL, SECRETARY_EMAIL } from "./data";
+import { E2E_PASSWORD, fortalezaDay, MANAGER_EMAIL, SECRETARY_EMAIL, TYPE_NAME } from "./data";
 
 // The lighter screens (D-81 to D-89): the side menu, the panels over the agenda, the
 // blocks, the locations and working hours, the audit trail and the forgotten password.
@@ -231,6 +231,20 @@ test("the manager adds a professional, moves them between locations and takes th
   await page.goto(`${practicePath}/agendamentos/novo`);
   await expect(shown(page.getByLabel("Profissional")).getByRole("option", { name: "Dra. Nova E2E" })).toHaveCount(1);
 
+  // She offers no type yet (D-110): the booking form says so, and the type's form adds her.
+  await shown(page.getByLabel("Profissional")).selectOption({ label: "Dra. Nova E2E" });
+  await expect(page.getByText("Dra. Nova E2E não tem tipo de atendimento nesta unidade.")).toBeVisible();
+  await page.goto(`${practicePath}/tipos`);
+  await shown(page.getByRole("row").filter({ hasText: "Retorno" }).getByRole("link", { name: "Editar" })).click();
+  const typeForm = page.getByRole("form", { name: "Editar Retorno" });
+  await typeForm.getByRole("checkbox", { name: "Dra. Nova E2E" }).check();
+  await typeForm.getByRole("button", { name: "Salvar tipo" }).click();
+  await expect(page.getByRole("form", { name: "Editar Retorno" })).toHaveCount(0);
+  await page.goto(`${practicePath}/agendamentos/novo`);
+  await shown(page.getByLabel("Profissional")).selectOption({ label: "Dra. Nova E2E" });
+  await expect(page.getByRole("radio", { name: "Retorno" })).toHaveCount(1);
+  await expect(page.getByRole("radio", { name: TYPE_NAME })).toHaveCount(0);
+
   // A second location, then back: she always keeps one.
   await page.goto(profile);
   const rowOf = (name: string) => shown(page.getByTestId("professional-location")).filter({ hasText: name });
@@ -251,7 +265,10 @@ test("the manager adds a professional, moves them between locations and takes th
   await expect(page.getByRole("button", { name: "Reativar profissional" })).toBeVisible();
   await page.goto(`${practicePath}/agendamentos/novo`);
   await expect(shown(page.getByLabel("Profissional")).getByRole("option", { name: "Dra. Nova E2E" })).toHaveCount(0);
+  // The list keeps to who works here, with the deactivated behind a link (D-110).
   await page.goto(`${practicePath}/profissionais`);
+  await expect(shown(page.getByTestId("professional-row")).filter({ hasText: "Dra. Nova E2E" })).toHaveCount(0);
+  await page.getByRole("link", { name: /Mostrar inativos/ }).click();
   await expect(shown(page.getByTestId("professional-row")).filter({ hasText: "Dra. Nova E2E" })).toContainText("Inativo");
 });
 

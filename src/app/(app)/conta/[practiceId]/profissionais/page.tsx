@@ -32,7 +32,12 @@ export default async function ProfessionalsPage({ params, searchParams }: PagePr
   const [team, google, locations, timeZone] = await Promise.all([listTeam(context), listProfessionalsGoogle(context), listLocations(context), agendaTimeZone(context.db)]);
   const googleById = new Map(google.map((row) => [row.id, row]));
   const base = `/conta/${practiceId}/profissionais`;
-  const adding = (await searchParams).novo === "1";
+  const query = await searchParams;
+  const adding = query.novo === "1";
+  // Deactivated professionals leave the list, behind a link, so it shows who works here (D-110).
+  const showInactive = query.inativos === "1";
+  const inactiveCount = team.filter((row) => !row.active).length;
+  const rows = showInactive ? team : team.filter((row) => row.active);
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,7 +62,14 @@ export default async function ProfessionalsPage({ params, searchParams }: PagePr
             </TableRow>
           </TableHeader>
           <TableBody>
-            {team.map((row) => {
+            {rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} className="px-4 text-sm text-muted-foreground">
+                  Nenhum profissional ativo.
+                </TableCell>
+              </TableRow>
+            ) : null}
+            {rows.map((row) => {
               const link = googleById.get(row.id);
               return (
                 <TableRow key={row.id} data-testid="professional-row">
@@ -91,6 +103,11 @@ export default async function ProfessionalsPage({ params, searchParams }: PagePr
           </TableBody>
         </Table>
       </div>
+      {inactiveCount > 0 ? (
+        <Link href={showInactive ? base : `${base}?inativos=1`} scroll={false} className="self-start text-sm font-medium text-primary hover:underline">
+          {showInactive ? "Esconder inativos" : `Mostrar inativos (${inactiveCount})`}
+        </Link>
+      ) : null}
       {adding ? <AddProfessionalPanel practiceId={practiceId} closeHref={base} locations={locations.filter((location) => location.active).map(({ id, name }) => ({ id, name }))} /> : null}
     </div>
   );

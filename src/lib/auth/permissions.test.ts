@@ -56,6 +56,8 @@ const EXPECTED: Record<Permission, AccessRole[]> = {
   // Outside the table (D-40).
   "practice-settings:edit": [A, M],
   "audit:view": [A, M],
+  // The organization's name, at the top of every screen of its practices (D-109).
+  "organization:edit": [A],
 };
 
 describe("role permissions (PRD section 3)", () => {

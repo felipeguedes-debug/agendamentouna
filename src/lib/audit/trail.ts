@@ -25,6 +25,7 @@ const ACTOR_DETAILS: Record<Exclude<AuditActorType, "USER">, string> = { PATIENT
 
 const ENTITY_FALLBACK: Record<string, string> = {
   Practice: "Conta",
+  Organization: "Organização",
   Professional: "Profissional",
   Invitation: "Convite",
   Membership: "Usuário",

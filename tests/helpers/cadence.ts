@@ -2,6 +2,7 @@ import type { CadenceAnchor, CadenceStepAction, AppointmentStatus } from "@/gene
 import { encryptSecret } from "@/lib/crypto/secrets";
 import { addDays, todayIn, toZoned } from "@/lib/dates/zoned";
 import { forPractice, prisma } from "@/lib/db";
+import { offerEverywhere } from "./practice";
 
 // Cadence test data (Block 5). Every helper creates its own rows.
 
@@ -65,9 +66,11 @@ export async function createCadence(practiceId: string, name: string, steps: Ste
 }
 
 export async function createTypeWithCadence(practiceId: string, name: string, cadenceId: string) {
-  return forPractice(practiceId).appointmentType.create({
+  const type = await forPractice(practiceId).appointmentType.create({
     data: { practiceId, name, category: "CONSULTATION", durationMinutes: 30, defaultPriceCents: 30000, color: "#0F766E", cadenceId },
   });
+  await offerEverywhere(practiceId, [type.id]);
+  return type;
 }
 
 let patientCounter = 0;

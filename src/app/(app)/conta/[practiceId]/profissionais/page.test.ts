@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { forPractice, prisma } from "@/lib/db";
@@ -52,6 +53,23 @@ describe("professionals screens", () => {
     await signInAs("PRACTICE_MANAGER");
     expect(await interruption(ProfessionalsPage({ params: Promise.resolve({ practiceId }), searchParams: Promise.resolve({}) }))).toBe("rendered");
     expect(await interruption(ProfessionalPage({ params: Promise.resolve({ practiceId, professionalId }), searchParams: Promise.resolve({}) }))).toBe("rendered");
+  });
+
+  // Who left stays out of the list, behind a link, so the list shows who works here (D-110).
+  it("list only the active professionals, and the others behind a link", async () => {
+    await forPractice(practiceId).professional.create({ data: { practiceId, name: "Dr. Saiu da Tela", active: false } });
+    await signInAs("PRACTICE_MANAGER");
+    const list = async (inativos?: string) =>
+      renderToStaticMarkup(await ProfessionalsPage({ params: Promise.resolve({ practiceId }), searchParams: Promise.resolve(inativos ? { inativos } : {}) }));
+
+    const active = await list();
+    expect(active).toContain("Dra. Tela");
+    expect(active).not.toContain("Dr. Saiu da Tela");
+    expect(active).toContain("Mostrar inativos (1)");
+
+    const all = await list("1");
+    expect(all).toContain("Dr. Saiu da Tela");
+    expect(all).toContain("Esconder inativos");
   });
 
   it("are forbidden to the secretary and the professional", async () => {

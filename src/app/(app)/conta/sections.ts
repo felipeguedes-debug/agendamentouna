@@ -36,6 +36,8 @@ export const PRACTICE_SECTIONS: readonly Section[] = [
   // The professionals' Google link, for the manager (D-23); the page of each one is under it.
   { segment: "profissionais", label: "Profissionais", permission: "google:send-link", place: "settings", group: "Equipe", description: "Cadastro, unidades e Google Agenda de cada profissional" },
   { segment: "usuarios", label: "Usuários", permission: "users:invite", place: "settings", group: "Equipe", description: "Convites, papéis e desligamento" },
+  // The names at the top of every screen (D-109); the organization's, only for its admin.
+  { segment: "nome", label: "Nome da conta", permission: "practice-settings:edit", place: "settings", group: "Consultório", description: "Nome do consultório e da organização no topo" },
   // Locations, and under them each professional's working hours and days off (D-86).
   { segment: "unidades", label: "Unidades e horários", permission: "practice-settings:edit", place: "settings", group: "Consultório", description: "Endereços, fuso e horário de cada profissional" },
   // The practice's settings (D-23): the two-factor requirement (D-71) and the FlwChat token (D-68).

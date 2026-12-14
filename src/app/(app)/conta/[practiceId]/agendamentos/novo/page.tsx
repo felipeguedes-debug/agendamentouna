@@ -37,6 +37,8 @@ export default async function NewAppointmentPage({ params, searchParams }: PageP
       orderBy: { name: "asc" },
       include: {
         prices: { select: { professionalId: true, priceCents: true } },
+        professionals: { select: { professionalId: true } },
+        locations: { select: { locationId: true } },
         cadence: { select: { name: true, steps: { orderBy: { position: "asc" } } } },
       },
     }),
@@ -75,6 +77,8 @@ export default async function NewAppointmentPage({ params, searchParams }: PageP
         durationMinutes: type.durationMinutes,
         defaultPriceCents: type.defaultPriceCents,
         prices: Object.fromEntries(type.prices.map((price) => [price.professionalId, price.priceCents])),
+        professionalIds: type.professionals.map((offer) => offer.professionalId),
+        locationIds: type.locations.map((place) => place.locationId),
         cadenceName: type.cadence?.name ?? null,
         cadenceSteps: type.cadence?.steps.map(describeCadenceStep) ?? [],
       }))}

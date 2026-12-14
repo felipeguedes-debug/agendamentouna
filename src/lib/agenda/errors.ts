@@ -38,6 +38,9 @@ export const AGENDA_ERROR_TEXT = {
   professional_unavailable: "Profissional não encontrado ou inativo.",
   location_unavailable: "O profissional não atende nessa unidade.",
   type_unavailable: "Tipo de atendimento não encontrado ou inativo.",
+  type_not_offered: "Esse profissional não atende esse tipo de atendimento nessa unidade.",
+  type_professionals_required: "Marque pelo menos um profissional que atende este tipo.",
+  type_locations_required: "Marque pelo menos uma unidade onde este tipo é atendido.",
   patient_unavailable: "Paciente não encontrado.",
   name_required: "Informe o nome do paciente.",
   invalid_phone: "Informe um celular válido, com DDD.",
@@ -72,6 +75,10 @@ export const AGENDA_ERROR_TEXT = {
   crm_unavailable: "O FlwChat não respondeu. Nada foi salvo; tente de novo em alguns minutos.",
   crm_not_connected: "Esta conta não está conectada à SynkronosCRM.",
   crm_no_public_url: "Este ambiente não tem endereço público para receber o webhook.",
+  practice_name_required: "Informe o nome da conta.",
+  practice_name_taken: "Já existe outra conta com esse nome nesta organização.",
+  organization_name_required: "Informe o nome da organização.",
+  organization_name_taken: "Esse nome já está em uso. Escolha outro.",
 } as const;
 
 export type AgendaErrorCode = keyof typeof AGENDA_ERROR_TEXT;

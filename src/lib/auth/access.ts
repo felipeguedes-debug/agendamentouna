@@ -14,6 +14,8 @@ export type PracticeAccess = {
   practiceId: string;
   practiceName: string;
   organizationId: string;
+  /** Shown above the practice at the top of every screen (D-109). */
+  organizationName: string;
   role: AccessRole;
   requireTwoFactor: boolean;
 };
@@ -23,15 +25,16 @@ export type SessionUser = { id: string; name: string; email: string };
 /** What a page or Server Action gets after the access check: only then a scoped client. */
 export type PracticeContext = { user: SessionUser; access: PracticeAccess; db: PracticeScopedClient };
 
-const PRACTICE_FIELDS = { id: true, name: true, organizationId: true, requireTwoFactor: true } as const;
+const PRACTICE_FIELDS = { id: true, name: true, organizationId: true, requireTwoFactor: true, organization: { select: { name: true } } } as const;
 
-type PracticeRow = { id: string; name: string; organizationId: string; requireTwoFactor: boolean };
+type PracticeRow = { id: string; name: string; organizationId: string; requireTwoFactor: boolean; organization: { name: string } };
 
 function toAccess(practice: PracticeRow, role: AccessRole): PracticeAccess {
   return {
     practiceId: practice.id,
     practiceName: practice.name,
     organizationId: practice.organizationId,
+    organizationName: practice.organization.name,
     role,
     requireTwoFactor: practice.requireTwoFactor,
   };
@@ -65,7 +68,7 @@ export async function getPracticeAccess(userId: string, practiceId: string): Pro
     select: {
       ...PRACTICE_FIELDS,
       memberships: { where: { userId, revokedAt: null }, select: { role: true } },
-      organization: { select: { members: { where: activeAdmin(userId), select: { id: true } } } },
+      organization: { select: { name: true, members: { where: activeAdmin(userId), select: { id: true } } } },
     },
   });
   if (!practice) return null;

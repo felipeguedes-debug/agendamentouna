@@ -8,8 +8,12 @@ import { findTypeColor } from "@/lib/domain/colors";
 
 /**
  * "Tipos de atendimento" (PRD 4; D-12, D-14, D-42). The manager and the admin edit;
- * the secretary views; the professional sees the active types at their own price.
- * Types are deactivated, never deleted: appointments keep pointing at them.
+ * the secretary views; the professional sees the active types they offer, at their own
+ * price. Types are deactivated, never deleted: appointments keep pointing at them.
+ *
+ * A type is offered by the professionals and at the locations its form marks (D-110).
+ * The form shows only who is active, so saving keeps the links and prices of the
+ * deactivated ones, which come back with them.
  */
 
 /** Categories a type can have. Bloqueio is for time blocks, not for appointments (D-42). */
@@ -36,6 +40,10 @@ export type AppointmentTypeInput = {
   color: string;
   preparation: string | null;
   cadenceId: string | null;
+  /** Who offers the type and where (D-110): at least one of each, all active. */
+  professionalIds: string[];
+  locationIds: string[];
+  /** Only for professionals who offer it; the others pay the type's price. */
   professionalPrices: { professionalId: string; priceCents: number }[];
 };
 
@@ -66,11 +74,13 @@ export async function listAppointmentTypes({ user, access, db }: PracticeContext
     ? (await db.professional.findMany({ where: { userId: user.id }, select: { id: true } })).map((row) => row.id)
     : [];
   const types = await db.appointmentType.findMany({
-    where: ownOnly ? { active: true } : {},
+    where: ownOnly ? { active: true, professionals: { some: { professionalId: { in: ownProfessionalIds } } } } : {},
     orderBy: [{ active: "desc" }, { name: "asc" }],
     include: {
       cadence: { select: { name: true } },
       prices: { include: { professional: { select: { name: true } } }, orderBy: { professional: { name: "asc" } } },
+      professionals: { select: { professionalId: true } },
+      locations: { select: { locationId: true } },
     },
   });
   return types.map((type) => {
@@ -92,6 +102,8 @@ export async function listAppointmentTypes({ user, access, db }: PracticeContext
       professionalPrices: ownOnly
         ? []
         : type.prices.map((price) => ({ professionalId: price.professionalId, professionalName: price.professional.name, priceCents: price.priceCents })),
+      professionalIds: ownOnly ? [] : type.professionals.map((offer) => offer.professionalId),
+      locationIds: ownOnly ? [] : type.locations.map((place) => place.locationId),
     };
   });
 }
@@ -117,13 +129,20 @@ async function validate({ db }: PracticeContext, input: AppointmentTypeInput) {
     cadenceId = cadence.id;
   }
 
-  const professionalIds = input.professionalPrices.map((price) => price.professionalId);
-  if (new Set(professionalIds).size !== professionalIds.length || !professionalIds.every(isUuid)) {
-    throw new AgendaError("professional_unavailable", "Invalid professional prices");
+  const professionalIds = [...new Set(input.professionalIds)];
+  if (professionalIds.length === 0) throw new AgendaError("type_professionals_required", "Nobody offers the type");
+  if (!professionalIds.every(isUuid) || (await db.professional.count({ where: { id: { in: professionalIds }, active: true } })) !== professionalIds.length) {
+    throw new AgendaError("professional_unavailable", "Professional not found in the practice or inactive");
   }
-  if (professionalIds.length > 0) {
-    const found = await db.professional.count({ where: { id: { in: professionalIds } } });
-    if (found !== professionalIds.length) throw new AgendaError("professional_unavailable", "Professional not found in the practice");
+  const locationIds = [...new Set(input.locationIds)];
+  if (locationIds.length === 0) throw new AgendaError("type_locations_required", "The type is offered nowhere");
+  if (!locationIds.every(isUuid) || (await db.location.count({ where: { id: { in: locationIds }, active: true } })) !== locationIds.length) {
+    throw new AgendaError("location_unavailable", "Location not found in the practice or inactive");
+  }
+
+  const pricedIds = input.professionalPrices.map((price) => price.professionalId);
+  if (new Set(pricedIds).size !== pricedIds.length || !pricedIds.every((id) => professionalIds.includes(id))) {
+    throw new AgendaError("professional_unavailable", "A price for a professional who does not offer the type");
   }
   if (!input.professionalPrices.every((price) => isValidPrice(price.priceCents))) throw new AgendaError("invalid_price", "Invalid professional price");
 
@@ -138,6 +157,8 @@ async function validate({ db }: PracticeContext, input: AppointmentTypeInput) {
       preparation,
       cadenceId,
     },
+    professionalIds,
+    locationIds,
     professionalPrices: input.professionalPrices,
   };
 }
@@ -148,10 +169,12 @@ function assertCanEdit({ access }: PracticeContext) {
 
 export async function createAppointmentType(context: PracticeContext, input: AppointmentTypeInput) {
   assertCanEdit(context);
-  const { fields, professionalPrices } = await validate(context, input);
+  const { fields, professionalIds, locationIds, professionalPrices } = await validate(context, input);
   const { user, access, db } = context;
   return db.$transaction(async (tx) => {
     const type = await tx.appointmentType.create({ data: { practiceId: access.practiceId, ...fields } });
+    await tx.appointmentTypeProfessional.createMany({ data: professionalIds.map((professionalId) => ({ practiceId: access.practiceId, appointmentTypeId: type.id, professionalId })) });
+    await tx.appointmentTypeLocation.createMany({ data: locationIds.map((locationId) => ({ practiceId: access.practiceId, appointmentTypeId: type.id, locationId })) });
     if (professionalPrices.length > 0) {
       await tx.appointmentTypePrice.createMany({
         data: professionalPrices.map((price) => ({ practiceId: access.practiceId, appointmentTypeId: type.id, ...price })),
@@ -165,7 +188,16 @@ export async function createAppointmentType(context: PracticeContext, input: App
 }
 
 async function findType({ db }: PracticeContext, id: string) {
-  const type = isUuid(id) ? await db.appointmentType.findUnique({ where: { id }, include: { prices: true } }) : null;
+  const type = isUuid(id)
+    ? await db.appointmentType.findUnique({
+        where: { id },
+        include: {
+          prices: { include: { professional: { select: { active: true } } } },
+          professionals: { include: { professional: { select: { active: true } } } },
+          locations: { include: { location: { select: { active: true } } } },
+        },
+      })
+    : null;
   if (!type) throw new AgendaError("type_unavailable", "Appointment type not found");
   return type;
 }
@@ -178,16 +210,40 @@ async function findType({ db }: PracticeContext, id: string) {
 export async function updateAppointmentType(context: PracticeContext, id: string, input: AppointmentTypeInput) {
   assertCanEdit(context);
   const current = await findType(context, id);
-  const { fields, professionalPrices } = await validate(context, input);
+  const valid = await validate(context, input);
+  const { fields } = valid;
+  // The form shows only who is active: what it cannot show stays as it was.
+  const professionalIds = [...valid.professionalIds, ...current.professionals.filter((offer) => !offer.professional.active).map((offer) => offer.professionalId)];
+  const locationIds = [...valid.locationIds, ...current.locations.filter((place) => !place.location.active).map((place) => place.locationId)];
+  const professionalPrices = [
+    ...valid.professionalPrices,
+    ...current.prices.filter((price) => !price.professional.active).map(({ professionalId, priceCents }) => ({ professionalId, priceCents })),
+  ];
   const changedFields: string[] = COMPARED_FIELDS.filter((field) => current[field] !== fields[field]);
-  const priceKey = (prices: { professionalId: string; priceCents: number }[]) =>
-    prices.map((price) => `${price.professionalId}:${price.priceCents}`).sort().join();
+  const key = (values: string[]) => [...values].sort().join();
+  if (key(current.professionals.map((offer) => offer.professionalId)) !== key(professionalIds)) changedFields.push("professionals");
+  if (key(current.locations.map((place) => place.locationId)) !== key(locationIds)) changedFields.push("locations");
+  const priceKey = (prices: { professionalId: string; priceCents: number }[]) => key(prices.map((price) => `${price.professionalId}:${price.priceCents}`));
   if (priceKey(current.prices) !== priceKey(professionalPrices)) changedFields.push("prices");
   if (changedFields.length === 0) return current;
 
   const { user, access, db } = context;
   const updated = await db.$transaction(async (tx) => {
     const type = await tx.appointmentType.update({ where: { id: current.id }, data: fields });
+    if (changedFields.includes("professionals")) {
+      await tx.appointmentTypeProfessional.deleteMany({ where: { appointmentTypeId: current.id, professionalId: { notIn: professionalIds } } });
+      await tx.appointmentTypeProfessional.createMany({
+        data: professionalIds.map((professionalId) => ({ practiceId: access.practiceId, appointmentTypeId: current.id, professionalId })),
+        skipDuplicates: true,
+      });
+    }
+    if (changedFields.includes("locations")) {
+      await tx.appointmentTypeLocation.deleteMany({ where: { appointmentTypeId: current.id, locationId: { notIn: locationIds } } });
+      await tx.appointmentTypeLocation.createMany({
+        data: locationIds.map((locationId) => ({ practiceId: access.practiceId, appointmentTypeId: current.id, locationId })),
+        skipDuplicates: true,
+      });
+    }
     if (changedFields.includes("prices")) {
       await tx.appointmentTypePrice.deleteMany({ where: { appointmentTypeId: current.id } });
       await tx.appointmentTypePrice.createMany({

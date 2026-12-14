@@ -24,9 +24,23 @@ function centsToInput(cents: number) {
   return formatCents(cents).replace("R$ ", "");
 }
 
-function formValues(type: AppointmentTypeRow | null): TypeFormValues {
+/** A new type comes checked for the only professional and the only location, when there is one (D-110). */
+function formValues(type: AppointmentTypeRow | null, professionals: { id: string }[], locations: { id: string }[]): TypeFormValues {
   if (!type) {
-    return { id: null, name: "", displayName: "", category: "CONSULTATION", durationMinutes: "30", price: "", color: CATEGORY_COLORS.CONSULTATION, preparation: "", cadenceId: "", prices: {} };
+    return {
+      id: null,
+      name: "",
+      displayName: "",
+      category: "CONSULTATION",
+      durationMinutes: "30",
+      price: "",
+      color: CATEGORY_COLORS.CONSULTATION,
+      preparation: "",
+      cadenceId: "",
+      prices: {},
+      professionalIds: professionals.length === 1 ? [professionals[0].id] : [],
+      locationIds: locations.length === 1 ? [locations[0].id] : [],
+    };
   }
   return {
     id: type.id,
@@ -39,6 +53,8 @@ function formValues(type: AppointmentTypeRow | null): TypeFormValues {
     preparation: type.preparation ?? "",
     cadenceId: type.cadenceId ?? "",
     prices: Object.fromEntries(type.professionalPrices.map((price) => [price.professionalId, centsToInput(price.priceCents)])),
+    professionalIds: type.professionalIds,
+    locationIds: type.locationIds,
   };
 }
 
@@ -57,12 +73,13 @@ export default async function AppointmentTypesPage({ params, searchParams }: Pag
   const editId = canEdit ? first(query.editar) : undefined;
   const editing = editId === "novo" ? null : types.find((type) => type.id === editId);
   const showForm = canEdit && (editId === "novo" || Boolean(editing));
-  const [cadences, professionals] = showForm
+  const [cadences, professionals, locations] = showForm
     ? await Promise.all([
         db.cadence.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
         db.professional.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+        db.location.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
       ])
-    : [[], []];
+    : [[], [], []];
 
   const visible = category ? types.filter((type) => type.category === category) : types;
   const base = `/conta/${practiceId}/tipos`;
@@ -106,10 +123,11 @@ export default async function AppointmentTypesPage({ params, searchParams }: Pag
           <TypeForm
             key={editing?.id ?? "novo"}
             practiceId={practiceId}
-            values={formValues(editing ?? null)}
+            values={formValues(editing ?? null, professionals, locations)}
             categories={[...TYPE_CATEGORIES]}
             cadences={cadences}
             professionals={professionals}
+            locations={locations}
           />
         </div>
       ) : null}

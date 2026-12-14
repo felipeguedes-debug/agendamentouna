@@ -28,6 +28,8 @@ export const PRACTICE_SCOPED_MODELS = [
   "ContactConsent",
   "AppointmentType",
   "AppointmentTypePrice",
+  "AppointmentTypeProfessional",
+  "AppointmentTypeLocation",
   "Appointment",
   "AppointmentStatusChange",
   "AppointmentFlag",

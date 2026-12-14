@@ -34,6 +34,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "practice.two_factor_required": "Passou a exigir 2FA na conta",
   "practice.two_factor_not_required": "Deixou de exigir 2FA na conta",
   "practice.created": "Criou a conta",
+  "practice.renamed": "Mudou o nome da conta",
+  "organization.renamed": "Mudou o nome da organização",
   "organization_admin.added": "Passou a administrar a organização",
   "invitation.created": "Convidou um usuário",
   "invitation.revoked": "Cancelou um convite",
@@ -89,12 +91,15 @@ const FIELD_LABELS: Record<string, string> = {
   granted: "aceite",
   insurance: "convênio",
   locationId: "unidade",
+  locations: "unidades",
   name: "nome",
   notes: "observações",
   phone: "celular",
   phoneNumber: "número",
   priceCents: "valor",
+  prices: "valor por profissional",
   professionalId: "profissional",
+  professionals: "quem atende",
   reason: "motivo",
   requireTwoFactor: "exigir 2FA",
   revokedAt: "desligamento",
@@ -135,7 +140,7 @@ export const AUDIT_AREA_PREFIXES: Record<AuditArea, readonly string[]> = {
   tipos: ["appointment_type."],
   usuarios: ["invitation.", "membership.", "organization_admin.", "professional.created", "professional.updated", "professional.location", "professional.deactivated", "professional.reactivated"],
   integracoes: ["whatsapp_instance.", "crm.", "google_link.", "professional.google", "practice.two_factor"],
-  consultorio: ["practice.created", "location.", "working_hours.", "schedule_exception."],
+  consultorio: ["practice.created", "practice.renamed", "organization.renamed", "location.", "working_hours.", "schedule_exception."],
 };
 
 export const AUDIT_PERIODS = ["7d", "hoje", "30d", "tudo"] as const;

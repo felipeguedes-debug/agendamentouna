@@ -132,6 +132,8 @@ D-01 a D-25 correspondem, na mesma ordem, aos pontos da revisão do PRD. D-26 e 
 | D-106 | Aviso dos termos antes do login | Decidida; texto provisório |
 | D-107 | Desativar o profissional com o que era dele na conta | Decidida |
 | D-108 | E-mail que não sai e tela de erro | Decidida |
+| D-109 | A organização no topo, o nome da conta na tela e unidade sem profissional desativado | Decidida |
+| D-110 | Tipo de atendimento por profissional e unidade, e lista de profissionais sem os desativados | Decidida |
 
 ### D-01 · Login com Google separado do vínculo da agenda
 
@@ -1512,3 +1514,35 @@ Decisões tomadas para deixar o código publicável na Vercel com Supabase. Nada
   - **O que resolve em produção é configuração:** uma senha de app nova do Gmail em `GMAIL_APP_PASSWORD`, no ambiente Production da Vercel, e um novo deploy.
 - **Testes:** `src/lib/users/invitations.test.ts`, `src/lib/google/link.test.ts`, `src/lib/observability/errors.test.ts` e `src/components/error-screen.test.ts`.
 - **No PRD:** seção 7 (Observabilidade).
+
+### D-109 · A organização no topo, o nome da conta na tela e unidade sem profissional desativado
+
+- **Status:** Decidida em 14/12/2026, a pedido de Felipe Guedes. O topo da produção mostrava o nome de um profissional já desativado, e uma clínica de outra profissional estava cadastrada como unidade da conta dele.
+- **Problema:**
+  - O nome no topo é o da conta, dado pelo `conta:criar` (D-93). Desativar o profissional não muda a conta, e nenhuma tela renomeava uma conta nem uma organização.
+  - O cartão da unidade listava todo profissional ligado a ela, inclusive o desativado, que mantém o vínculo pelo histórico (D-107).
+  - Pelo PRD, clínica com agenda, pacientes e régua próprios é uma conta, e unidade é só um endereço da conta. Felipe escolheu renomear a conta atual para a clínica que ficou nela, em vez de criar outra. O banco não move dado entre contas.
+- **Decisão:**
+  - **Topo:** o nome da organização em cima, em letra menor, e embaixo o nome da conta, ou o seletor quando a pessoa alcança mais de uma. Se as contas são de organizações diferentes, o seletor agrupa por organização. `PracticeAccess` passou a trazer `organizationName`.
+  - **Tela Nome da conta** (`/conta/[id]/nome`, Configurações › Consultório), com `practice-settings:edit`. O gestor renomeia a conta, e o nome não pode repetir outra conta da mesma organização, sem diferenciar maiúsculas.
+  - **Nome da organização** só o admin dela muda, com a permissão nova `organization:edit`, fora da tabela do PRD como `practice-settings:edit` (D-40). O gestor vê o nome sem campo. O nome continua único entre organizações, porque o `conta:criar --acrescentar` acha a organização por ele (D-93). Por isso a mensagem diz só que o nome está em uso, sem dizer de quem.
+  - **Regras em `src/lib/practices/names.ts`.** A organização e as outras contas dela são lidas pelo cliente base, com comentário. A auditoria guarda `practice.renamed` e `organization.renamed`, só com o campo `name`, nunca o valor, e na conta em que a mudança foi feita.
+  - **A unidade lista só profissional ativo** (`listLocations`). O vínculo continua no banco, e reativar o profissional o traz de volta.
+- **Testes:** `src/lib/practices/names.test.ts`, `src/lib/locations/locations.test.ts`, `conta/[practiceId]/practice-shell.test.ts`, `conta/[practiceId]/nome/page.test.ts`, `conta/sections.test.ts` e `src/lib/auth/permissions.test.ts`.
+- **No PRD:** seção 3 (requisito 2) e seção 11 (Nome da conta, Configurações).
+
+### D-110 · Tipo de atendimento por profissional e unidade, e lista de profissionais sem os desativados
+
+- **Status:** Decidida em 14/12/2026, a pedido de Felipe Guedes. Até aqui todo tipo valia para todo profissional, em toda unidade. O formulário do tipo listava o valor de cada profissional da conta, e a lista de Profissionais mostrava os desativados junto com os ativos.
+- **Decisão:**
+  - **O tipo diz quem atende e onde.** São dois modelos novos da conta, `AppointmentTypeProfessional` e `AppointmentTypeLocation`, com trigger de conta imutável. O formulário pede pelo menos um profissional ativo e uma unidade ativa. O valor por profissional fica ao lado do nome, e só vale para quem está marcado.
+  - **Conta com um só profissional ou uma só unidade:** no tipo novo, ele ou ela já vem marcado.
+  - **Desativado fica fora do formulário e mantém o vínculo e o valor.** Salvar o tipo não apaga o que a tela não mostra, e reativar o profissional ou a unidade traz de volta o que era dele.
+  - **Agendar e mudar profissional ou unidade conferem o vínculo** (`type_not_offered`), inclusive na importação. O formulário de agendamento mostra só os tipos do profissional e da unidade escolhidos e, sem nenhum, diz onde marcar. A remarcação que mantém profissional e unidade não confere de novo, para não prender um agendamento antigo.
+  - **A migração liga cada tipo existente a todo profissional e toda unidade da conta**, inclusive os desativados, para nada mudar no ar. Daí em diante o gestor desmarca o que não vale. O seed da demonstração e o banco do e2e fazem o mesmo por `prisma/offer-types.ts`.
+  - **O profissional vê em Tipos só os tipos que atende.**
+  - **A auditoria do tipo** registra `professionals` e `locations` como campos alterados, sem os nomes.
+  - **A lista de Profissionais mostra só os ativos.** Os desativados ficam atrás de "Mostrar inativos", com o estado na URL (`?inativos=1`), porque é dali que se chega ao perfil para reativar.
+- **Junto:** a nova tentativa da transação serializável não reconhecia o conflito que o Postgres acusa no commit. O adaptador do Prisma o entrega como `TransactionWriteConflict`, sem o P2034. Dois agendamentos simultâneos no mesmo horário davam erro em vez de "Horário ocupado". O teste que já cobria isso falhava no `main`, e agora passa.
+- **Testes:** `src/lib/appointment-types/offering.test.ts`, `appointment-types.test.ts`, `conta/[practiceId]/profissionais/page.test.ts`, `src/lib/appointments/appointments.test.ts` e o fluxo de profissional em `e2e/telas.spec.ts`.
+- **No PRD:** seção 4 (Quem atende e onde, Valor, Agendamento) e seção 11 (Tipos de atendimento, Perfil do profissional).

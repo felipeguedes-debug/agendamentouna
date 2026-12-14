@@ -503,6 +503,8 @@ model Practice {
   contactConsents          ContactConsent[]
   appointmentTypes         AppointmentType[]
   appointmentTypePrices    AppointmentTypePrice[]
+  appointmentTypeOffers    AppointmentTypeProfessional[]
+  appointmentTypePlaces    AppointmentTypeLocation[]
   appointments             Appointment[]
   appointmentStatusChanges AppointmentStatusChange[]
   appointmentFlags         AppointmentFlag[]
@@ -578,11 +580,12 @@ model Location {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @db.Timestamptz(3)
 
-  practice           Practice               @relation(fields: [practiceId], references: [id])
+  practice           Practice                  @relation(fields: [practiceId], references: [id])
   professionals      ProfessionalLocation[]
   workingHours       WorkingHours[]
   scheduleExceptions ScheduleException[]
   appointments       Appointment[]
+  offeredTypes       AppointmentTypeLocation[]
 
   @@unique([id, practiceId])
   @@index([practiceId])
@@ -604,14 +607,15 @@ model Professional {
   createdAt                 DateTime @default(now()) @db.Timestamptz(3)
   updatedAt                 DateTime @updatedAt @db.Timestamptz(3)
 
-  practice           Practice                 @relation(fields: [practiceId], references: [id])
-  user               User?                    @relation(fields: [userId], references: [id])
-  googleConnection   GoogleConnection?        @relation(fields: [googleConnectionId], references: [id])
+  practice           Practice                      @relation(fields: [practiceId], references: [id])
+  user               User?                         @relation(fields: [userId], references: [id])
+  googleConnection   GoogleConnection?             @relation(fields: [googleConnectionId], references: [id])
   locations          ProfessionalLocation[]
   workingHours       WorkingHours[]
   exceptions         ScheduleException[]
   timeBlocks         TimeBlock[]
   prices             AppointmentTypePrice[]
+  offeredTypes       AppointmentTypeProfessional[]
   appointments       Appointment[]
   cadences           CadenceProfessional[]
   whatsappInstance   WhatsappInstance?
@@ -788,13 +792,48 @@ model AppointmentType {
   createdAt           DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime            @updatedAt @db.Timestamptz(3)
 
-  practice     Practice               @relation(fields: [practiceId], references: [id])
-  cadence      Cadence?               @relation(fields: [cadenceId, practiceId], references: [id, practiceId], onDelete: Restrict)
-  prices       AppointmentTypePrice[]
-  appointments Appointment[]
+  practice      Practice                      @relation(fields: [practiceId], references: [id])
+  cadence       Cadence?                      @relation(fields: [cadenceId, practiceId], references: [id, practiceId], onDelete: Restrict)
+  prices        AppointmentTypePrice[]
+  // Who offers the type and where (D-110): a booking needs both.
+  professionals AppointmentTypeProfessional[]
+  locations     AppointmentTypeLocation[]
+  appointments  Appointment[]
 
   @@unique([id, practiceId])
   @@index([practiceId])
+}
+
+// A professional who offers the type (D-110). The price, when it differs, stays in AppointmentTypePrice.
+model AppointmentTypeProfessional {
+  id                String @id @default(uuid()) @db.Uuid
+  practiceId        String @db.Uuid
+  appointmentTypeId String @db.Uuid
+  professionalId    String @db.Uuid
+
+  practice        Practice        @relation(fields: [practiceId], references: [id])
+  appointmentType AppointmentType @relation(fields: [appointmentTypeId, practiceId], references: [id, practiceId], onDelete: Cascade)
+  professional    Professional    @relation(fields: [professionalId, practiceId], references: [id, practiceId], onDelete: Cascade)
+
+  @@unique([id, practiceId])
+  @@unique([appointmentTypeId, professionalId])
+  @@index([professionalId])
+}
+
+// A location where the type is offered (D-110).
+model AppointmentTypeLocation {
+  id                String @id @default(uuid()) @db.Uuid
+  practiceId        String @db.Uuid
+  appointmentTypeId String @db.Uuid
+  locationId        String @db.Uuid
+
+  practice        Practice        @relation(fields: [practiceId], references: [id])
+  appointmentType AppointmentType @relation(fields: [appointmentTypeId, practiceId], references: [id, practiceId], onDelete: Cascade)
+  location        Location        @relation(fields: [locationId, practiceId], references: [id, practiceId], onDelete: Cascade)
+
+  @@unique([id, practiceId])
+  @@unique([appointmentTypeId, locationId])
+  @@index([locationId])
 }
 
 // Price of a type for one professional, overriding defaultPriceCents.

@@ -40,6 +40,9 @@ type AppointmentTypeOption = {
   durationMinutes: number;
   defaultPriceCents: number;
   prices: Record<string, number>;
+  /** Who offers the type and where (D-110): the picker shows only what the chosen pair offers. */
+  professionalIds: string[];
+  locationIds: string[];
   cadenceName: string | null;
   cadenceSteps: string[];
 };
@@ -75,7 +78,10 @@ export function NewAppointmentForm({
   const professional = professionals.find((candidate) => candidate.id === professionalId);
   const [locationId, setLocationId] = useState(professional?.locations[0]?.id ?? "");
   const [typeId, setTypeId] = useState("");
-  const type = types.find((candidate) => candidate.id === typeId);
+  const offeredBy = (professional: string, location: string) =>
+    types.filter((candidate) => candidate.professionalIds.includes(professional) && candidate.locationIds.includes(location));
+  const offered = offeredBy(professionalId, locationId);
+  const type = offered.find((candidate) => candidate.id === typeId);
   const [date, setDate] = useState(defaults.date);
   const [time, setTime] = useState(defaults.time);
   const [duration, setDuration] = useState("");
@@ -94,9 +100,16 @@ export function NewAppointmentForm({
   function chooseProfessional(id: string) {
     setProfessionalId(id);
     const next = professionals.find((candidate) => candidate.id === id);
-    if (!next?.locations.some((location) => location.id === locationId)) setLocationId(next?.locations[0]?.id ?? "");
-    const nextType = types.find((candidate) => candidate.id === typeId);
+    const nextLocation = next?.locations.some((location) => location.id === locationId) ? locationId : (next?.locations[0]?.id ?? "");
+    setLocationId(nextLocation);
+    const nextType = offeredBy(id, nextLocation).find((candidate) => candidate.id === typeId);
     if (nextType) setPrice(centsToInput(nextType.prices[id] ?? nextType.defaultPriceCents));
+    else setTypeId("");
+  }
+
+  function chooseLocation(id: string) {
+    setLocationId(id);
+    if (!offeredBy(professionalId, id).some((candidate) => candidate.id === typeId)) setTypeId("");
   }
 
   function chooseType(id: string) {
@@ -141,10 +154,40 @@ export function NewAppointmentForm({
         <PatientPicker practiceId={practiceId} patient={patient} onChange={choosePatient} />
         <input type="hidden" name="patientId" value={patient?.id ?? ""} />
 
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="professional">Profissional</Label>
+            <NativeSelect id="professional" name="professionalId" value={professionalId} onChange={(event) => chooseProfessional(event.target.value)} required>
+              {professionals.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="location">Unidade</Label>
+            <NativeSelect id="location" name="locationId" value={locationId} onChange={(event) => chooseLocation(event.target.value)} required>
+              {professional?.locations.length ? null : <option value="">Sem unidade</option>}
+              {professional?.locations.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {location.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        </div>
+
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Tipo de atendimento</legend>
+          {offered.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {professional ? `${professional.name} não tem tipo de atendimento nesta unidade.` : "Escolha o profissional."} Quem atende cada tipo se marca em Configurações › Tipos de
+              atendimento.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
-            {types.map((option) => (
+            {offered.map((option) => (
               <label
                 key={option.id}
                 className={cn(
@@ -165,31 +208,6 @@ export function NewAppointmentForm({
             </p>
           ) : null}
         </fieldset>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="professional">Profissional</Label>
-            <NativeSelect id="professional" name="professionalId" value={professionalId} onChange={(event) => chooseProfessional(event.target.value)} required>
-              {professionals.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="location">Unidade</Label>
-            <NativeSelect id="location" name="locationId" value={locationId} onChange={(event) => setLocationId(event.target.value)} required>
-              {professional?.locations.length ? null : <option value="">Sem unidade</option>}
-              {professional?.locations.map((location) => (
-                <option key={location.id} value={location.id}>
-                  {location.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-        </div>
-
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">

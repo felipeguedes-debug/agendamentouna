@@ -9,6 +9,7 @@ import type {
 import { planCadences } from "../src/lib/cadence/plan";
 import { encryptSecret } from "../src/lib/crypto/secrets";
 import { prisma } from "../src/lib/db/client";
+import { offerAllTypesEverywhere } from "./offer-types";
 import { scopeToPractice, type PracticeScopedClient } from "../src/lib/db/practice-scope";
 import { appointmentTypeDisplayName } from "../src/lib/domain/labels";
 import { LINK_SCOPES } from "../src/lib/google/provider";
@@ -346,6 +347,7 @@ export async function seedDemo(now = new Date()) {
     }
   }
 
+  await offerAllTypesEverywhere(prisma);
   await ensureDemoGoogle(now);
 
   const counts = await Promise.all(

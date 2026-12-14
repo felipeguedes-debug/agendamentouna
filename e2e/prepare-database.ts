@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { hashPassword } from "better-auth/crypto";
+import { offerAllTypesEverywhere } from "../prisma/offer-types";
 import { resetTestDatabase } from "../tests/reset-test-database";
 import {
   CONFIRMING_APPOINTMENT_ID,
@@ -301,6 +302,7 @@ async function main() {
     }
     const pwaUser = await prisma.user.findUniqueOrThrow({ where: { email: PWA_PROFESSIONAL_EMAIL } });
     await pwaDb.professional.update({ where: { id: pwaProfessional.id }, data: { userId: pwaUser.id } });
+    await offerAllTypesEverywhere(prisma);
   } finally {
     await prisma.$disconnect();
   }

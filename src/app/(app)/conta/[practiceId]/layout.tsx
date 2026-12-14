@@ -24,7 +24,7 @@ export default async function PracticeLayout({ children, params }: LayoutProps<"
     <div className="flex min-h-svh flex-col">
       <TopBar
         practiceId={practiceId}
-        practices={practices.map((practice) => ({ practiceId: practice.practiceId, practiceName: practice.practiceName }))}
+        practices={practices.map(({ practiceId, practiceName, organizationId, organizationName }) => ({ practiceId, practiceName, organizationId, organizationName }))}
         userName={user.name}
         roleLabel={ROLE_LABELS[role]}
         canBook={can(role, "appointments:manage")}

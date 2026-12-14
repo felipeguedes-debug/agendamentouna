@@ -41,6 +41,7 @@ export async function createAgendaFixture(name = "Consultório Agenda") {
   const procedure = await db.appointmentType.create({
     data: { practiceId, name: "Escleroterapia", category: "PROCEDURE", durationMinutes: 40, defaultPriceCents: 80000, color: "#D97706", preparation: "Trazer meias" },
   });
+  await offerEverywhere(practiceId, [consultation.id, procedure.id]);
   const patient = await db.patient.create({ data: { practiceId, name: "Maria Souza", phone: "+5585998124455" } });
   return {
     organizationId,
@@ -57,6 +58,23 @@ export async function createAgendaFixture(name = "Consultório Agenda") {
 export type AgendaFixture = Awaited<ReturnType<typeof createAgendaFixture>>;
 
 /**
+ * Who offers a type and where (D-110): every professional and location the practice has
+ * now. A professional or location created later offers nothing until a test links it.
+ */
+export async function offerEverywhere(practiceId: string, typeIds: string[]) {
+  const db = forPractice(practiceId);
+  const [professionals, locations] = await Promise.all([db.professional.findMany({ select: { id: true } }), db.location.findMany({ select: { id: true } })]);
+  await db.appointmentTypeProfessional.createMany({
+    data: typeIds.flatMap((appointmentTypeId) => professionals.map(({ id }) => ({ practiceId, appointmentTypeId, professionalId: id }))),
+    skipDuplicates: true,
+  });
+  await db.appointmentTypeLocation.createMany({
+    data: typeIds.flatMap((appointmentTypeId) => locations.map(({ id }) => ({ practiceId, appointmentTypeId, locationId: id }))),
+    skipDuplicates: true,
+  });
+}
+
+/**
  * What the guard hands a page after the access check, for a new user with `role`
  * in the practice. A professional can be linked to a Professional record.
  */
@@ -71,9 +89,9 @@ export async function contextAs(
   if (options.professionalId) {
     await forPractice(fixture.practiceId).professional.update({ where: { id: options.professionalId }, data: { userId: user.id } });
   }
-  const practice = await prisma.practice.findUniqueOrThrow({ where: { id: fixture.practiceId } });
+  const practice = await prisma.practice.findUniqueOrThrow({ where: { id: fixture.practiceId }, include: { organization: { select: { name: true } } } });
   return practiceContext(
     { id: user.id, name: user.name, email: user.email },
-    { practiceId: practice.id, practiceName: practice.name, organizationId: practice.organizationId, role, requireTwoFactor: false },
+    { practiceId: practice.id, practiceName: practice.name, organizationId: practice.organizationId, organizationName: practice.organization.name, role, requireTwoFactor: false },
   );
 }

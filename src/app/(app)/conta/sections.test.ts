@@ -19,7 +19,7 @@ describe("practice sections", () => {
     expect(groups("PRACTICE_MANAGER")).toEqual([
       ["Atendimento", ["Tipos de atendimento", "Régua de WhatsApp"]],
       ["Equipe", ["Profissionais", "Usuários"]],
-      ["Consultório", ["Unidades e horários", "Segurança e integrações", "Saúde da operação", "Trilha de auditoria"]],
+      ["Consultório", ["Nome da conta", "Unidades e horários", "Segurança e integrações", "Saúde da operação", "Trilha de auditoria"]],
     ]);
     expect(groups("SECRETARY")).toEqual([["Atendimento", ["Tipos de atendimento"]]]);
     expect(groups("PROFESSIONAL")).toEqual([["Atendimento", ["Tipos de atendimento"]]]);

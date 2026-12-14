@@ -102,7 +102,7 @@ async function main() {
       contexts.push(
         practiceContext(
           { id: user.id, name: user.name, email: user.email },
-          { practiceId, practiceName: label, organizationId: organization.id, role: "SECRETARY", requireTwoFactor: false },
+          { practiceId, practiceName: label, organizationId: organization.id, organizationName: organization.name, role: "SECRETARY", requireTwoFactor: false },
         ),
       );
     }

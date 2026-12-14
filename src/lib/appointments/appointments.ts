@@ -117,9 +117,14 @@ async function findVisibleAppointment(context: PracticeContext, id: string) {
   return context.db.appointment.findFirst({ where: { id, ...(await visibleFilter(context)) } });
 }
 
+/**
+ * Postgres's 40001. Inside a statement Prisma wraps it as P2034; at the commit it comes
+ * straight from the driver adapter, as TransactionWriteConflict with the code in `cause`.
+ */
 function isSerializationFailure(error: unknown) {
-  const { code, message } = error as { code?: unknown; message?: unknown };
-  return code === "P2034" || (typeof message === "string" && /could not serialize|40001/.test(message));
+  const { code, message, cause } = error as { code?: unknown; message?: unknown; cause?: { kind?: unknown; originalCode?: unknown } };
+  if (code === "P2034" || cause?.originalCode === "40001" || cause?.kind === "TransactionWriteConflict") return true;
+  return typeof message === "string" && /could not serialize|40001|TransactionWriteConflict/.test(message);
 }
 
 async function serializable<T>(db: PracticeScopedClient, work: (tx: Tx) => Promise<T>): Promise<T> {
@@ -173,6 +178,15 @@ async function findBookableProfessionalAndLocation({ db }: PracticeContext, prof
   return { professional, location };
 }
 
+/** The type's form marks who offers it and where (D-110); booking and moving respect it. */
+async function assertTypeOffered({ db }: PracticeContext, appointmentTypeId: string, professionalId: string, locationId: string) {
+  const [byProfessional, atLocation] = await Promise.all([
+    db.appointmentTypeProfessional.count({ where: { appointmentTypeId, professionalId } }),
+    db.appointmentTypeLocation.count({ where: { appointmentTypeId, locationId } }),
+  ]);
+  if (byProfessional === 0 || atLocation === 0) throw new AgendaError("type_not_offered", "The professional does not offer this type at this location");
+}
+
 function slotStart(date: string, time: string, timeZone: string) {
   if (!isIsoDate(date) || !isTime(time)) throw new AgendaError("invalid_date", "Invalid date or time");
   return zonedToUtc(date, time, timeZone);
@@ -195,6 +209,7 @@ async function prepareBooking(context: PracticeContext, input: CreateAppointment
       })
     : null;
   if (!type) throw new AgendaError("type_unavailable", "Appointment type not found or inactive");
+  await assertTypeOffered(context, type.id, professional.id, location.id);
   const patient = isUuid(input.patientId) ? await db.patient.findFirst({ where: { id: input.patientId, anonymizedAt: null } }) : null;
   if (!patient) throw new AgendaError("patient_unavailable", "Patient not found");
 
@@ -461,6 +476,10 @@ export async function rescheduleAppointment(context: PracticeContext, input: Res
     input.professionalId || original.professionalId,
     input.locationId || original.locationId,
   );
+  // Only a move to another professional or location asks again who offers the type.
+  if (professional.id !== original.professionalId || location.id !== original.locationId) {
+    await assertTypeOffered(context, original.appointmentTypeId, professional.id, location.id);
+  }
   const startsAt = slotStart(input.date, input.time, location.timeZone);
   const endsAt = new Date(startsAt.getTime() + durationMinutes * 60_000);
 

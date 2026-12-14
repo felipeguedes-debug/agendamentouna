@@ -26,6 +26,9 @@ export type TypeFormValues = {
   preparation: string;
   cadenceId: string;
   prices: Record<string, string>;
+  /** Who offers the type and where (D-110). */
+  professionalIds: string[];
+  locationIds: string[];
 };
 
 export function TypeForm({
@@ -34,12 +37,15 @@ export function TypeForm({
   categories,
   cadences,
   professionals,
+  locations,
 }: {
   practiceId: string;
   values: TypeFormValues;
   categories: AppointmentCategory[];
   cadences: { id: string; name: string }[];
+  /** Only the active ones: who is deactivated keeps their link, out of sight (D-110). */
   professionals: { id: string; name: string }[];
+  locations: { id: string; name: string }[];
 }) {
   const [state, action, pending] = useActionState(saveAppointmentType.bind(null, practiceId, values.id), {} as TypeFormState);
   const submit = useSubmitKeepingValues(action);
@@ -143,22 +149,48 @@ export function TypeForm({
         <Textarea id="type-preparation" name="preparation" defaultValue={values.preparation} rows={2} maxLength={500} placeholder="Jejum, documentos, chegar antes…" />
       </div>
 
-      {professionals.length > 0 ? (
-        <fieldset className="space-y-2 sm:col-span-2 lg:col-span-4">
-          <legend className="text-sm font-medium">Valor por profissional</legend>
-          <p className="text-xs text-muted-foreground">Vazio, vale o valor do tipo.</p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {professionals.map((professional) => (
-              <div key={professional.id} className="space-y-1.5">
-                <Label htmlFor={`price-${professional.id}`} className="font-normal">
-                  {professional.name}
-                </Label>
-                <Input id={`price-${professional.id}`} name={`price:${professional.id}`} inputMode="decimal" defaultValue={values.prices[professional.id] ?? ""} placeholder="R$" />
-              </div>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
+      <fieldset className="space-y-2 sm:col-span-2 lg:col-span-2">
+        <legend className="text-sm font-medium">Quem atende</legend>
+        <p className="text-xs text-muted-foreground">Ao agendar, este tipo só aparece para quem está marcado. Valor vazio vale o valor do tipo.</p>
+        {professionals.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum profissional ativo. Cadastre em Profissionais.</p> : null}
+        <div className="flex flex-col gap-2">
+          {professionals.map((professional) => (
+            <div key={professional.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <label className="flex min-w-[200px] flex-1 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="professionalId"
+                  value={professional.id}
+                  defaultChecked={values.professionalIds.includes(professional.id)}
+                  className="size-4 accent-primary"
+                />
+                {professional.name}
+              </label>
+              <Input
+                aria-label={`Valor de ${professional.name}`}
+                name={`price:${professional.id}`}
+                inputMode="decimal"
+                defaultValue={values.prices[professional.id] ?? ""}
+                placeholder="R$"
+                className="w-32"
+              />
+            </div>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-2 sm:col-span-2 lg:col-span-2">
+        <legend className="text-sm font-medium">Onde</legend>
+        <p className="text-xs text-muted-foreground">As unidades em que este tipo é atendido.</p>
+        <div className="flex flex-col gap-2">
+          {locations.map((location) => (
+            <label key={location.id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="locationId" value={location.id} defaultChecked={values.locationIds.includes(location.id)} className="size-4 accent-primary" />
+              {location.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
         <Link href={`/conta/${practiceId}/tipos`} className={buttonVariants({ variant: "outline", size: "lg" })}>

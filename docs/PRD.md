@@ -83,7 +83,7 @@ O admin da organização tem tudo o que o gestor tem, em todas as contas da orga
 **Requisitos.**
 
 1. Um usuário pode ter papéis diferentes em contas diferentes (secretária na conta A, gestora na conta B).
-2. Troca de conta sem logout, com seletor no topo e agenda multi-conta para quem tem permissão em mais de uma. A conta fica na URL, e a troca leva à mesma tela na outra conta quando o papel permite (D-39).
+2. Troca de conta sem logout, com seletor no topo e agenda multi-conta para quem tem permissão em mais de uma. A conta fica na URL, e a troca leva à mesma tela na outra conta quando o papel permite (D-39). O topo mostra a organização em cima e a conta embaixo; o gestor renomeia a conta, e só o admin da organização renomeia a organização (D-109).
 3. Quem esqueceu a senha recebe por e-mail, pelo Gmail (D-90), um link que vale por 1 hora e uma vez; a resposta é a mesma exista ou não a conta, e a senha nova encerra as outras sessões (D-88). Convite por e-mail ou WhatsApp com link de ativação, válido por 7 dias e de uso único; primeiro acesso exige senha e aceite dos termos. Antes do login, um aviso pede, uma vez por aparelho, que a pessoa leia e concorde com os Termos de uso e a Política de privacidade; sem o aceite, não entra (D-106). O gestor convida secretárias; o admin da organização convida qualquer papel. O convite por WhatsApp entra com o Bloco 5 (D-38). A primeira organização, a conta e o convite do primeiro admin saem de um comando de operador, porque num banco vazio ninguém convida (D-93).
 4. Toda ação na agenda registra quem fez, quando e de qual conta (trilha de auditoria exposta ao gestor, com os nomes dos campos e nunca os valores, D-28, D-87).
 5. Desligar um usuário remove o acesso na hora e mantém o histórico das ações dele. Desativar um profissional pede a confirmação do gestor, num painel em que ele escolhe desligar junto o login do profissional na conta, a instância de WhatsApp e o vínculo com o Google (D-107).
@@ -104,13 +104,14 @@ Cada horário nasce com um tipo de atendimento, e o tipo carrega categoria, dura
 | Nome exibido | Nome usado no título do evento no Google Agenda e na variável {tipo} da régua. Padrão: a categoria (Consulta, Procedimento, Exame…), para não expor procedimento sensível fora do sistema (D-14) |
 | Categoria | Consulta, Retorno, Procedimento, Exame, Teleconsulta, Bloqueio. Lista fixa, filtrável na agenda |
 | Duração padrão | Em minutos; copiada para o agendamento na criação e editável nele (D-12) |
-| Valor | Em R$; pode variar por profissional dentro da conta. Valor zero permitido (retorno, cortesia). Só informativo no MVP: não gera cobrança, Pix nem link. Copiado para o agendamento na criação: mudar o tipo não altera agendamentos existentes; no agendamento, só gestor ou admin ajusta o valor (D-12) |
+| Valor | Em R$; pode variar entre os profissionais que atendem o tipo. Valor zero permitido (retorno, cortesia). Só informativo no MVP: não gera cobrança, Pix nem link. Copiado para o agendamento na criação: mudar o tipo não altera agendamentos existentes; no agendamento, só gestor ou admin ajusta o valor (D-12) |
+| Quem atende e onde | Os profissionais que atendem o tipo e as unidades em que ele é atendido, pelo menos um de cada. O formulário mostra só os ativos, e numa conta com um só profissional ou uma só unidade ela já vem marcada. Desativado mantém o vínculo, que volta com a reativação (D-110) |
 | Cor | Uma por tipo, de uma paleta fixa; a categoria define a família de cores (D-42) |
 | Preparo | Texto opcional enviado ao paciente (jejum, documentos, chegar antes) |
 | Régua | Qual cadência de lembrete se aplica (seção 6) |
 | Permite agendamento online | Sim ou não (fase 3, D-27) |
 
-**Agendamento.** Campos obrigatórios: paciente (busca por nome ou celular, sem acento; cadastro rápido inline com nome, celular e convênio, D-45), profissional, unidade (pré-selecionada quando o profissional atende em uma só), tipo, data e hora. Opcionais: observação interna (não vai para o paciente nem para o Google), origem do lead (Instagram, indicação, site, outro) e convênio como campo simples de texto (padrão Particular; sem guia nem TISS). Status: Agendado > Confirmado > Chegou > Em atendimento > Atendido, com saídas Faltou, Cancelado pelo paciente, Cancelado pelo consultório e Reagendado (D-10). Reagendar cria um agendamento novo ligado ao original, que fica com status Reagendado (D-11); o novo mantém tipo, duração e valor (D-44). Toda mudança de status fica no histórico com autor e hora.
+**Agendamento.** Campos obrigatórios: paciente (busca por nome ou celular, sem acento; cadastro rápido inline com nome, celular e convênio, D-45), profissional, unidade (pré-selecionada quando o profissional atende em uma só), tipo (só os que o profissional atende naquela unidade, D-110), data e hora. Opcionais: observação interna (não vai para o paciente nem para o Google), origem do lead (Instagram, indicação, site, outro) e convênio como campo simples de texto (padrão Particular; sem guia nem TISS). Status: Agendado > Confirmado > Chegou > Em atendimento > Atendido, com saídas Faltou, Cancelado pelo paciente, Cancelado pelo consultório e Reagendado (D-10). Reagendar cria um agendamento novo ligado ao original, que fica com status Reagendado (D-11); o novo mantém tipo, duração e valor (D-44). Toda mudança de status fica no histórico com autor e hora.
 
 **Transições de status (D-11).**
 
@@ -335,7 +336,7 @@ Cinco telas principais têm mockup; os [mockups](https://claude.ai/artifact/5NFz
 | --- | --- | --- | --- |
 | Agenda semanal | Secretária, gestor | Grade dia/semana/mês por profissional e lista do dia, cor por tipo (família de cores pela categoria, D-25), status de confirmação em ícone, bloqueios, faixa com o valor previsto, horário livre que abre agendamento ou bloqueio, detalhe em painel (D-82, D-83, D-85). Seletor de conta e busca no topo (D-81) | 4, 5 |
 | Novo agendamento | Secretária | Busca de paciente com cadastro inline, tipo que preenche duração, valor e régua, unidade, data e hora à frente; o resto em Mais detalhes; horas livres do dia na lateral, prévia da régua e do evento Google (D-82) | 4, 6 |
-| Tipos de atendimento | Gestor | Tabela e formulário com categoria, nome exibido, duração, valor, cor, preparo e régua | 4 |
+| Tipos de atendimento | Gestor | Tabela e formulário com categoria, nome exibido, duração, valor, cor, preparo e régua, e quem atende e onde, com o valor de cada profissional (D-110) | 4 |
 | Régua de WhatsApp | Gestor | Passos com gatilho, status elegível, ação esperada e texto com variáveis; janela de envio; status das instâncias WhatsAPI; prévia dos disparos | 6 |
 | PWA do profissional | Médico, dentista | Agenda do dia, próximo atendimento em destaque, pendência do Google, marcar chegada, aviso de confirmação, bloquear horário (D-76, D-78, D-85) | 5, 7 |
 
@@ -345,9 +346,10 @@ Cinco telas principais têm mockup; os [mockups](https://claude.ai/artifact/5NFz
 | --- | --- | --- |
 | Pacientes | Lista, busca ao digitar, adicionar paciente, Agendar na linha, consentimento, celular, todos os agendamentos do paciente, importação CSV com ativação da régua em lote, exportação e exclusão do titular (D-47 a D-50, D-68, D-89) | 4, 7 |
 | Usuários e papéis | Convite, papéis por conta, desligamento | 3 |
-| Unidades e horários | Unidades da conta com endereço e fuso; horário de atendimento por profissional, unidade e dia, com exceções de dias inteiros (D-86) | 3, 4 |
-| Perfil do profissional | Cadastro, unidades e desativação, com o painel que confirma o que sai junto (D-91, D-107); vínculo Google (link para o profissional autorizar), calendários que contam como ocupado, regra de dia inteiro; URL, token, número e status da instância WhatsAPI, com o QR Code no painel dela (D-94). Telas Profissionais (gestor) e Meu perfil (profissional) no Bloco 6 (D-64) | 3, 5, 6 |
-| Configurações | Reúne, por grupo, Tipos, Régua, Profissionais, Usuários, Unidades e horários, Segurança e integrações e Trilha de auditoria (D-81) | 11 |
+| Nome da conta | Nome da conta, que o gestor muda, e nome da organização, que só o admin dela muda; os dois aparecem no topo (D-109) | 3 |
+| Unidades e horários | Unidades da conta com endereço e fuso, cada uma com os profissionais ativos que atendem nela; horário de atendimento por profissional, unidade e dia, com exceções de dias inteiros (D-86, D-109) | 3, 4 |
+| Perfil do profissional | Cadastro, unidades e desativação, com o painel que confirma o que sai junto (D-91, D-107); vínculo Google (link para o profissional autorizar), calendários que contam como ocupado, regra de dia inteiro; URL, token, número e status da instância WhatsAPI, com o QR Code no painel dela (D-94). Telas Profissionais (gestor) e Meu perfil (profissional) no Bloco 6 (D-64). A lista mostra só os ativos, e os desativados ficam atrás de Mostrar inativos (D-110) | 3, 5, 6 |
+| Configurações | Reúne, por grupo, Tipos, Régua, Profissionais, Usuários, Nome da conta, Unidades e horários, Segurança e integrações e Trilha de auditoria (D-81, D-109) | 11 |
 | Segurança e integrações | Exigir 2FA, com o aviso de quem ainda não ativou, inclusive o próprio gestor (D-36, D-71); token do FlwChat, situação da conexão com a Synkronos, aviso de conta compartilhada e últimas ações da secretária (D-68, D-73). A janela de envio e a margem ficam na tela da régua (D-56) | 3, 6 |
 | Pendências | Lista única, por data, com Sem confirmação, respostas do paciente, mudanças e conflitos do Google e Sem baixa, com a ação na linha e contador no menu (D-84) | 4, 5, 6 |
 | Trilha de auditoria | Quando, quem, o que aconteceu, onde e quais campos mudaram, com filtros, para gestor e admin (D-87) | 3 |

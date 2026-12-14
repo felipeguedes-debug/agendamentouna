@@ -56,6 +56,8 @@ export const PERMISSIONS = [
   // Not in the table (D-40): account settings (D-23) and the audit trail (PRD 3, req. 4).
   "practice-settings:edit",
   "audit:view",
+  // The organization's name, at the top of every screen of its practices (D-109).
+  "organization:edit",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -104,7 +106,7 @@ const PROFESSIONAL: readonly Permission[] = [
 ];
 
 const ROLE_PERMISSIONS: Record<AccessRole, ReadonlySet<Permission>> = {
-  ORG_ADMIN: new Set([...PRACTICE_MANAGER, "cadence:templates", "users:manage", "reports:consolidated"]),
+  ORG_ADMIN: new Set([...PRACTICE_MANAGER, "cadence:templates", "users:manage", "reports:consolidated", "organization:edit"]),
   PRACTICE_MANAGER: new Set(PRACTICE_MANAGER),
   SECRETARY: new Set(SECRETARY),
   PROFESSIONAL: new Set(PROFESSIONAL),

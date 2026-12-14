@@ -50,34 +50,56 @@ function initials(name: string) {
   return `${parts[0]?.[0] ?? ""}${parts.length > 1 ? parts.at(-1)![0] : ""}`.toUpperCase();
 }
 
-function PracticeSwitcher({ practiceId, practices, className }: { practiceId: string; practices: { practiceId: string; practiceName: string }[]; className?: string }) {
+export type PracticeOption = { practiceId: string; practiceName: string; organizationId: string; organizationName: string };
+
+/**
+ * The organization above and the practice below (D-109): the practice's name, or the
+ * selector when the user reaches more than one, grouped by organization when there are several.
+ */
+function PracticeSwitcher({ practiceId, practices, className }: { practiceId: string; practices: PracticeOption[]; className?: string }) {
   const segment = activeSegment(useSelectedLayoutSegment());
   const form = useRef<HTMLFormElement>(null);
-  if (practices.length <= 1) {
-    return <span className={cn("truncate text-sm font-medium", className)}>{practices[0]?.practiceName}</span>;
-  }
+  const current = practices.find((practice) => practice.practiceId === practiceId) ?? practices[0];
+  const organizations = [...new Map(practices.map((practice) => [practice.organizationId, practice.organizationName])).entries()];
+  const option = (practice: PracticeOption) => (
+    <option key={practice.practiceId} value={practice.practiceId}>
+      {practice.practiceName}
+    </option>
+  );
+
   return (
-    <form key={practiceId} ref={form} action={switchPractice} className={cn("min-w-0", className)}>
-      <input type="hidden" name="section" value={segment ?? ""} />
-      <select
-        aria-label="Conta"
-        name="practiceId"
-        defaultValue={practiceId}
-        onChange={() => form.current?.requestSubmit()}
-        className="h-9 w-full rounded-lg border border-input bg-white px-2.5 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        {practices.map((practice) => (
-          <option key={practice.practiceId} value={practice.practiceId}>
-            {practice.practiceName}
-          </option>
-        ))}
-      </select>
-      <noscript>
-        <button type="submit" className="text-sm">
-          Trocar
-        </button>
-      </noscript>
-    </form>
+    <div className={cn("flex min-w-0 flex-col gap-0.5", className)}>
+      <span data-testid="organization-name" className="truncate text-xs text-muted-foreground">
+        {current?.organizationName}
+      </span>
+      {practices.length <= 1 ? (
+        <span className="truncate text-sm font-medium">{current?.practiceName}</span>
+      ) : (
+        <form key={practiceId} ref={form} action={switchPractice} className="min-w-0">
+          <input type="hidden" name="section" value={segment ?? ""} />
+          <select
+            aria-label="Conta"
+            name="practiceId"
+            defaultValue={practiceId}
+            onChange={() => form.current?.requestSubmit()}
+            className="h-8 w-full rounded-lg border border-input bg-white px-2.5 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {organizations.length > 1
+              ? organizations.map(([organizationId, organizationName]) => (
+                  <optgroup key={organizationId} label={organizationName}>
+                    {practices.filter((practice) => practice.organizationId === organizationId).map(option)}
+                  </optgroup>
+                ))
+              : practices.map(option)}
+          </select>
+          <noscript>
+            <button type="submit" className="text-sm">
+              Trocar
+            </button>
+          </noscript>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -122,7 +144,7 @@ export function TopBar({
   phoneApp,
 }: {
   practiceId: string;
-  practices: { practiceId: string; practiceName: string }[];
+  practices: PracticeOption[];
   userName: string;
   roleLabel: string;
   canBook: boolean;

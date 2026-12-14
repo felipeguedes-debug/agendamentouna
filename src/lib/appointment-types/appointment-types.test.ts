@@ -33,6 +33,8 @@ function input(overrides: Partial<AppointmentTypeInput> = {}): AppointmentTypeIn
     color: "#D97706",
     preparation: "Não se expor ao sol",
     cadenceId: fixture.cadence.id,
+    professionalIds: [fixture.professionals.ana.id, fixture.professionals.bruno.id],
+    locationIds: [fixture.locations.aldeota.id, fixture.locations.manaus.id],
     professionalPrices: [],
     ...overrides,
   };
@@ -169,7 +171,11 @@ describe("listing types", () => {
     const local = await createAgendaFixture("Consultório Tipos Profissional");
     const manager = await contextAs(local, "PRACTICE_MANAGER");
     await updateAppointmentType(manager, local.types.consultation.id, {
-      ...input({ cadenceId: local.cadence.id }),
+      ...input({
+        cadenceId: local.cadence.id,
+        professionalIds: [local.professionals.ana.id, local.professionals.bruno.id],
+        locationIds: [local.locations.aldeota.id, local.locations.manaus.id],
+      }),
       name: "Primeira consulta",
       category: "CONSULTATION",
       color: "#0F766E",

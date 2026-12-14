@@ -32,11 +32,19 @@ function auditData(context: PracticeContext, action: string, entityType: string,
   return { practiceId: context.access.practiceId, actorType: "USER" as const, actorUserId: context.user.id, action, entityType, entityId, changedFields };
 }
 
+/** Each location with who works there: a deactivated professional keeps the link, for the history, and stays out (D-109). */
 export async function listLocations(context: PracticeContext) {
   assertSettings(context);
   const rows = await context.db.location.findMany({
     orderBy: [{ active: "desc" }, { name: "asc" }],
-    select: { id: true, name: true, address: true, timeZone: true, active: true, professionals: { select: { professional: { select: { name: true } } }, orderBy: { professional: { name: "asc" } } } },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      timeZone: true,
+      active: true,
+      professionals: { where: { professional: { active: true } }, select: { professional: { select: { name: true } } }, orderBy: { professional: { name: "asc" } } },
+    },
   });
   return rows.map(({ professionals, ...row }) => ({ ...row, professionals: professionals.map((link) => link.professional.name) }));
 }
