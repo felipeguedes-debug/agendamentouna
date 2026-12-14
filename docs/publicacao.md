@@ -111,7 +111,7 @@ A Vercel define sozinha `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL` e `VERCE
     ```
 
     O comando mostra o host do banco antes de agir. Apague `.env.producao` ao terminar. Se o convite vencer em 7 dias, use `--reconvidar`.
-13. **Primeiro acesso.** O admin aceita o convite e ativa o 2FA em Segurança. Depois cadastra tipos, profissionais e usuários.
+13. **Primeiro acesso.** O admin aceita o convite e ativa o 2FA em Segurança. Daí em diante, a conta se monta pelo roteiro de `docs/implantacao.md`.
 14. **WhatsApp.** Comece por um número de teste. Conecte no painel da WhatsAPI pelo QR Code, registre na tela do profissional e confira o webhook com uma resposta "1". Só depois os números reais. O WhatsApp permite quatro aparelhos conectados, e cada número usa dois (D-05).
 15. **Google, verificação.** Com o site no ar, informe `/inicio` como página inicial e `/privacidade` como política na tela de consentimento e peça a verificação (D-24). Não informe `/`: ele vai para o login (D-106). A verificação vai pedir um contato, que ainda não existe (D-99).
 16. **Monitor.** Aponte um monitor externo para `/api/health`.

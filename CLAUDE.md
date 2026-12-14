@@ -50,6 +50,7 @@ Login da demo: os e-mails do seed com a senha `DEMO_PASSWORD` de `prisma/seed-de
 ## Produção (D-93 a D-104)
 
 - Roteiro do primeiro deploy, variáveis por serviço e o que ainda não foi testado: `docs/publicacao.md`.
+- Implantação de uma conta, da criação ao primeiro lembrete respondido: `docs/implantacao.md`. Mudou uma tela ou um passo de lá, mude o guia junto.
 - **Produção é `isProduction()`, de `src/lib/env.ts`, nunca `NODE_ENV`:** a Vercel põe `NODE_ENV=production` no preview, que se comporta como fora de produção (D-95). `NODE_ENV` decide só o que é do build, como cookie seguro. Endereço do app por `appBaseUrl()`.
 - **`DATABASE_URL` é o transaction pooler; `DIRECT_URL`, o das migrações** (`src/lib/db/connection.ts`, D-97). Sem prepared statement nomeado, sem estado de sessão e sem `LISTEN`: no pooler, cada transação pode cair em outra conexão. Banco remoto só com TLS.
 - **Migração tem de ser compatível com a versão no ar:** o build migra antes de o deploy novo assumir. Migração nova que cria tabela não precisa de `REVOKE`: a `close_supabase_data_api` já mudou as permissões padrão (D-97).
