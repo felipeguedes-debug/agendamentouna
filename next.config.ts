@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   experimental: {
     // forbidden() for a role without permission (D-40).
     authInterrupts: true,
+    // next dev would otherwise write upgrade instructions for agents into AGENTS.md.
+    // Upgrades are decided here, with npm audit for security alerts.
+    agentUpgrade: false,
   },
   // The service worker and its offline page must never come from the HTTP cache, so a
   // new version reaches the phone at once (D-76).
