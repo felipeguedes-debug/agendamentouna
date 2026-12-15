@@ -420,8 +420,9 @@ async function createPatients(db: PracticeScopedClient, practiceId: string, name
         practiceId,
         name,
         phone: `+5585900${String(phoneBase + index + 1).padStart(6, "0")}`,
-        // Two in three have a birth date, spread over the year, for the Aniversariantes report (D-114).
-        birthDate: index % 3 === 2 ? null : new Date(Date.UTC(1948 + ((index * 7) % 55), index % 12, 1 + ((index * 5) % 28))),
+        // For the Aniversariantes report (D-114): the first twelve cover the twelve months, then
+        // every other patient has no birth date.
+        birthDate: index >= 12 && index % 2 === 0 ? null : new Date(Date.UTC(1948 + ((index * 7) % 55), index % 12, 1 + ((index * 5) % 28))),
         consents: consent ? { create: { granted: true, channel: "FORM", recordedByUserId } } : undefined,
       },
     });
