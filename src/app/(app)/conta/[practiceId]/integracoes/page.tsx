@@ -11,6 +11,7 @@ import { formatDateBr, formatTime, toZoned } from "@/lib/dates/zoned";
 import { CRM_COMMAND_LABELS, CRM_OUTCOME_LABELS } from "@/lib/domain/labels";
 import { CrmActions, CrmTokenForm } from "./_configuracoes/crm-forms";
 import { TwoFactorRequirementForm } from "./_configuracoes/two-factor-form";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Segurança e integrações" };
 
@@ -41,6 +42,7 @@ export default async function SettingsPage({ params }: PageProps<"/conta/[practi
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <div className="flex flex-col gap-1">
+        <SettingsBackLink practiceId={practiceId} />
         <h1 className="text-xl font-semibold">Segurança e integrações</h1>
         <p className="text-sm text-muted-foreground">
           A janela de envio e a margem ficam em{" "}

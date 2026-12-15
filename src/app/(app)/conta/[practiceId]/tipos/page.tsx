@@ -13,6 +13,7 @@ import { CATEGORY_LABELS } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/money";
 import { cn } from "@/lib/utils";
 import { ToggleTypeButton, TypeForm, type TypeFormValues } from "./type-form";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Tipos de atendimento" };
 
@@ -88,6 +89,9 @@ export default async function AppointmentTypesPage({ params, searchParams }: Pag
 
   return (
     <>
+      <div className="mb-2">
+        <SettingsBackLink practiceId={practiceId} />
+      </div>
       <div className="flex flex-wrap items-start gap-3">
         <PageHeader
           title="Tipos de atendimento"

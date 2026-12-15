@@ -14,6 +14,7 @@ import { formatCents } from "@/lib/domain/money";
 import { getPatientDetail } from "@/lib/patients/patients";
 import { ConsentBadge } from "../_pacientes/consent-badge";
 import { ConsentForm, ErasePatientForm, ExportPatientButton, PatientPhoneForm } from "../_pacientes/patient-forms";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Paciente" };
 
@@ -43,9 +44,7 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <Link href={`/conta/${practiceId}/pacientes`} className="text-sm font-medium text-primary hover:underline">
-        ← Pacientes
-      </Link>
+      <BackLink href={`/conta/${practiceId}/pacientes`}>Pacientes</BackLink>
 
       <header className="flex flex-wrap items-start gap-3">
         <div className="flex flex-col gap-1">

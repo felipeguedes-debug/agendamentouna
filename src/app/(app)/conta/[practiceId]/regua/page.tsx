@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { createCadenceAction } from "./actions";
 import { CadenceForm } from "./_regua/cadence-form";
 import { SendWindowForm } from "./_regua/send-window-form";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Régua de WhatsApp" };
 
@@ -50,6 +51,7 @@ export default async function CadencePage({ params, searchParams }: PageProps<"/
 
   return (
     <div className="flex flex-col gap-4">
+      <SettingsBackLink practiceId={practiceId} />
       <header className="flex flex-wrap items-center gap-3">
         <div className="flex flex-col gap-0.5">
           <h1 className="text-xl font-semibold">Régua de WhatsApp</h1>

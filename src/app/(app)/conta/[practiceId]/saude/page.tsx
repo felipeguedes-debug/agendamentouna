@@ -10,6 +10,7 @@ import { DISPATCH_REASON_LABELS } from "@/lib/domain/labels";
 import { INDICATOR_PERIODS, parseIndicatorPeriod } from "@/lib/indicators/rules";
 import { loadOrganizationHealth, loadPracticeHealth, type PracticeHealth } from "@/lib/observability/health";
 import { cn } from "@/lib/utils";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Saúde da operação" };
 
@@ -46,6 +47,7 @@ export default async function HealthPage({ params, searchParams }: PageProps<"/c
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
+          <SettingsBackLink practiceId={practiceId} />
           <h1 className="text-xl font-semibold">Saúde da operação</h1>
           <p className="text-sm text-muted-foreground">
             De {formatDateBr(period.start)} a {formatDateBr(addDays(period.endExclusive, -1))}. Filas e conexões são de agora.

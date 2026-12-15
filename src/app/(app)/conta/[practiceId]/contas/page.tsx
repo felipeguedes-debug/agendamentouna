@@ -1,4 +1,3 @@
-import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePracticePermission } from "@/lib/auth/guard";
@@ -6,6 +5,7 @@ import { TIME_ZONES } from "@/lib/locations/locations";
 import { listOrganizationPractices } from "@/lib/practices/create";
 import { NAME_MAX_LENGTH } from "@/lib/practices/names";
 import { NewPracticeForm } from "./_contas/new-practice-form";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Contas da organização" };
 
@@ -21,10 +21,7 @@ export default async function PracticesPage({ params }: PageProps<"/conta/[pract
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link href={`/conta/${practiceId}/configuracoes`} className="inline-flex items-center gap-1 self-start text-[13px] text-muted-foreground hover:underline">
-          <ChevronLeft aria-hidden className="size-3.5" />
-          Configurações
-        </Link>
+        <SettingsBackLink practiceId={practiceId} />
         <h1 className="text-xl font-semibold">Contas da organização</h1>
         <p className="text-sm text-muted-foreground">
           Cada conta é um consultório, com agenda, pacientes e régua próprios. Você administra todas as contas de {context.access.organizationName}.

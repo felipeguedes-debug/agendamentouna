@@ -1,4 +1,3 @@
-import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
@@ -7,6 +6,7 @@ import { AUDIT_AREAS, AUDIT_PERIODS, type AuditArea, type AuditPeriod } from "@/
 import { auditPeople, listAuditEvents } from "@/lib/audit/trail";
 import { requirePracticePermission } from "@/lib/auth/guard";
 import { AuditFilters } from "./_auditoria/audit-filters";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Trilha de auditoria" };
 
@@ -34,10 +34,7 @@ export default async function AuditPage({ params, searchParams }: PageProps<"/co
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href={`/conta/${practiceId}/configuracoes`} className="inline-flex items-center gap-1 self-start text-[13px] text-muted-foreground hover:underline">
-        <ChevronLeft aria-hidden className="size-3.5" />
-        Configurações
-      </Link>
+      <SettingsBackLink practiceId={practiceId} />
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">Trilha de auditoria</h1>
         <p className="text-[13.5px] text-muted-foreground">Quem fez o quê nesta conta. Os registros não podem ser alterados e guardam só o nome dos campos, nunca o valor.</p>

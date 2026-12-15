@@ -4,6 +4,7 @@ import { agendaTimeZone } from "@/lib/agenda/agenda";
 import { requirePracticePermission } from "@/lib/auth/guard";
 import { getGoogleProfile } from "@/lib/google/profile";
 import { GoogleProfileSection } from "../profissionais/_profissionais/google-profile";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Meu perfil" };
 
@@ -19,6 +20,7 @@ export default async function OwnProfilePage({ params, searchParams }: PageProps
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-1">
+        <BackLink href={`/conta/${practiceId}`}>Agenda</BackLink>
         <h1 className="text-xl font-semibold">Meu perfil</h1>
         <p className="text-sm text-muted-foreground">{profile.professional.name}</p>
       </div>

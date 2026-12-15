@@ -1,7 +1,7 @@
-import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { SettingsBackLink } from "@/components/back-link";
 
 /** The way back to the settings, the title and the tabs of the two screens (D-86). */
 export function PlacesHeader({ practiceId, active, children }: { practiceId: string; active: "unidades" | "horarios"; children?: ReactNode }) {
@@ -12,10 +12,7 @@ export function PlacesHeader({ practiceId, active, children }: { practiceId: str
   ];
   return (
     <>
-      <Link href={`/conta/${practiceId}/configuracoes`} className="inline-flex items-center gap-1 self-start text-[13px] text-muted-foreground hover:underline">
-        <ChevronLeft aria-hidden className="size-3.5" />
-        Configurações
-      </Link>
+      <SettingsBackLink practiceId={practiceId} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
         <h1 className="text-xl font-semibold">Unidades e horários</h1>
         <div className="ml-auto">{children}</div>

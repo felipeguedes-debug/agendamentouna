@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requirePracticePermission } from "@/lib/auth/guard";
@@ -8,6 +7,7 @@ import { importedWithoutCadence } from "@/lib/imports/agenda-import";
 import { MAX_AGENDA_ROWS, MAX_PATIENT_ROWS } from "@/lib/imports/errors";
 import { AGENDA_COLUMNS, PATIENT_COLUMNS, type ColumnSpec } from "@/lib/imports/templates";
 import { EnableCadenceButton, ImportForm } from "../_pacientes/import-forms";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Importar planilha" };
 
@@ -48,9 +48,7 @@ export default async function ImportPage({ params }: PageProps<"/conta/[practice
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <Link href={`/conta/${practiceId}/pacientes`} className="text-sm font-medium text-primary hover:underline">
-        ← Pacientes
-      </Link>
+      <BackLink href={`/conta/${practiceId}/pacientes`}>Pacientes</BackLink>
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">Importar planilha</h1>
         <p className="text-sm text-muted-foreground">

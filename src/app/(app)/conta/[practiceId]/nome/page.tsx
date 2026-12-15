@@ -1,9 +1,8 @@
-import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requirePracticePermission } from "@/lib/auth/guard";
 import { getPracticeNames, NAME_MAX_LENGTH } from "@/lib/practices/names";
 import { NameForm } from "./_nome/name-form";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Nome da conta" };
 
@@ -20,10 +19,7 @@ export default async function NamePage({ params }: PageProps<"/conta/[practiceId
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link href={`/conta/${practiceId}/configuracoes`} className="inline-flex items-center gap-1 self-start text-[13px] text-muted-foreground hover:underline">
-          <ChevronLeft aria-hidden className="size-3.5" />
-          Configurações
-        </Link>
+        <SettingsBackLink practiceId={practiceId} />
         <h1 className="text-xl font-semibold">Nome da conta</h1>
         <p className="text-sm text-muted-foreground">O topo de todas as telas mostra a organização em cima e a conta embaixo.</p>
       </div>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { agendaTimeZone } from "@/lib/agenda/agenda";
 import { AgendaError } from "@/lib/agenda/errors";
@@ -13,6 +12,7 @@ import { DeactivateProfessionalPanel } from "../_profissionais/deactivate-panel"
 import { GoogleProfileSection } from "../_profissionais/google-profile";
 import { ProfessionalSetup } from "../_profissionais/professional-setup";
 import { WhatsappSection } from "../_profissionais/whatsapp-section";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Profissional" };
 
@@ -35,9 +35,7 @@ export default async function ProfessionalPage({ params, searchParams }: PagePro
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link href={`/conta/${practiceId}/profissionais`} className="text-sm text-primary hover:underline">
-          ← Profissionais
-        </Link>
+        <BackLink href={`/conta/${practiceId}/profissionais`}>Profissionais</BackLink>
         <h1 className="text-xl font-semibold">
           {setup.name}
           {setup.active ? null : <span className="ml-2 text-sm font-medium text-muted-foreground">Inativo</span>}

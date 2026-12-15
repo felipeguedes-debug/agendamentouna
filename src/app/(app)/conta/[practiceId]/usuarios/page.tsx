@@ -6,6 +6,7 @@ import { listPendingInvitations } from "@/lib/users/invitations";
 import { listMembers } from "@/lib/users/members";
 import { PageHeader } from "@/components/app-ui";
 import { InviteForm, RowAction } from "./users-forms";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Usuários" };
 
@@ -26,6 +27,9 @@ export default async function UsersPage({ params }: PageProps<"/conta/[practiceI
 
   return (
     <>
+      <div className="mb-2">
+        <SettingsBackLink practiceId={practiceId} />
+      </div>
       <PageHeader title="Usuários" description="Quem acessa esta conta e com qual papel." />
       <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-8">

@@ -11,6 +11,7 @@ import { listLocations } from "@/lib/locations/locations";
 import { listTeam } from "@/lib/professionals/professionals";
 import { cn } from "@/lib/utils";
 import { AddProfessionalPanel } from "./_profissionais/add-professional-panel";
+import { SettingsBackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Profissionais" };
 
@@ -41,6 +42,7 @@ export default async function ProfessionalsPage({ params, searchParams }: PagePr
 
   return (
     <div className="flex flex-col gap-4">
+      <SettingsBackLink practiceId={practiceId} />
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-xl font-semibold">Profissionais</h1>
