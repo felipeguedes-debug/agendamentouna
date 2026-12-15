@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { isUuid, prisma } from "@/lib/db";
+import { isValidEmail, normalizeEmail } from "@/lib/domain/email";
 import { getEmailSender, type EmailSender } from "@/lib/email/sender";
 import { appBaseUrl } from "@/lib/env";
 import { TIME_ZONES } from "@/lib/locations/locations";
 import { insertPracticeWithLocation } from "@/lib/practices/create";
 import { practiceNameTaken } from "@/lib/practices/names";
-import { hashInvitationToken, INVITATION_TTL_DAYS, invitationEmail, invitationLink, isValidEmail, normalizeEmail } from "@/lib/users/invitations";
+import { hashInvitationToken, INVITATION_TTL_DAYS, invitationEmail, invitationLink } from "@/lib/users/invitations";
 
 /**
  * The first account of an empty database (D-93), for the operator's `npm run conta:criar`:

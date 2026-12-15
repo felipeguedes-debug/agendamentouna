@@ -4,18 +4,23 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { agendaTimeZone } from "@/lib/agenda/agenda";
 import { requirePracticePermission } from "@/lib/auth/guard";
 import { can } from "@/lib/auth/permissions";
 import { formatDateBr, todayIn, toZoned } from "@/lib/dates/zoned";
-import { CONSENT_CHANNEL_LABELS } from "@/lib/domain/labels";
+import { CONSENT_CHANNEL_LABELS, LEAD_SOURCE_LABELS } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/money";
 import { ageOn } from "@/lib/patients/birth-date";
 import { getPatientDetail } from "@/lib/patients/patients";
+import { formatPhone } from "@/lib/patients/phone";
+import { formatAddress, formatCpf, profileForm } from "@/lib/patients/profile";
 import { ConsentBadge } from "../_pacientes/consent-badge";
-import { ConsentForm, ErasePatientForm, ExportPatientButton, PatientBirthDateForm, PatientPhoneForm } from "../_pacientes/patient-forms";
+import { EditPatientPanel } from "../_pacientes/edit-patient-panel";
+import { ConsentForm, ErasePatientForm, ExportPatientButton } from "../_pacientes/patient-forms";
 import { BackLink } from "@/components/back-link";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Paciente" };
 
@@ -30,8 +35,18 @@ function Card({ title, children, label }: { title: string; children: ReactNode; 
   );
 }
 
+/** A field of the registration, said to be missing when it is, so the office sees what to ask. */
+function Field({ label, children }: { label: string; children?: string | null }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={children ? "text-sm break-words" : "text-sm text-muted-foreground"}>{children || "Não informado"}</dd>
+    </div>
+  );
+}
+
 /** One patient: data, consent with its log, every appointment in the practice (PRD 4, rule 7) and the LGPD requests. */
-export default async function PatientPage({ params }: PageProps<"/conta/[practiceId]/pacientes/[patientId]">) {
+export default async function PatientPage({ params, searchParams }: PageProps<"/conta/[practiceId]/pacientes/[patientId]">) {
   const { practiceId, patientId } = await params;
   const context = await requirePracticePermission(practiceId, "patients:view");
   const [patient, logZone, crmConnections] = await Promise.all([getPatientDetail(context, patientId), agendaTimeZone(context.db), context.db.crmConnection.count()]);
@@ -42,6 +57,12 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
   const erased = patient.anonymizedAt !== null;
   // Appointments in their location's zone; the patient's own dates in the agenda's (D-41).
   const localDate = (instant: Date, timeZone: string) => formatDateBr(toZoned(instant, timeZone).date);
+
+  const path = `/conta/${practiceId}/pacientes/${patient.id}`;
+  const canEdit = !erased && can(role, "appointments:manage");
+  const editing = canEdit && (await searchParams).editar === "1";
+  const { profile } = patient;
+  const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");
 
   const born = patient.birthDate ? `nascimento ${formatDateBr(patient.birthDate)} (${ageOn(patient.birthDate, todayIn(logZone))} anos)` : null;
 
@@ -130,15 +151,24 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
         </section>
 
         <div className="flex flex-col gap-6">
-          {!erased && can(role, "appointments:manage") ? (
-            <Card title="Celular" label="celular">
-              <PatientPhoneForm key={patient.phone} practiceId={practiceId} patientId={patient.id} phone={patient.phone} />
-            </Card>
-          ) : null}
-
-          {!erased && can(role, "appointments:manage") ? (
-            <Card title="Nascimento" label="nascimento">
-              <PatientBirthDateForm key={patient.birthDate} practiceId={practiceId} patientId={patient.id} birthDate={patient.birthDate} />
+          {!erased ? (
+            <Card title="Cadastro" label="cadastro">
+              <dl className="flex flex-col gap-2.5" data-testid="registration">
+                <Field label="Celular">{patient.phone}</Field>
+                <Field label="E-mail">{profile.email}</Field>
+                <Field label="Convênio">{patient.insurance}</Field>
+                <Field label="Data de nascimento">{patient.birthDate ? formatDateBr(patient.birthDate) : null}</Field>
+                <Field label="CPF">{formatCpf(profile.cpf)}</Field>
+                <Field label="Profissão">{profile.occupation}</Field>
+                <Field label="Como nos conheceu">{joined(profile.leadSource && LEAD_SOURCE_LABELS[profile.leadSource], profile.referredBy)}</Field>
+                <Field label="Endereço">{formatAddress(profile)}</Field>
+                <Field label="Responsável ou emergência">{joined(profile.guardianName, profile.guardianRelationship, formatPhone(profile.guardianPhone))}</Field>
+              </dl>
+              {canEdit ? (
+                <Link href={`${path}?editar=1`} scroll={false} className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
+                  Editar cadastro
+                </Link>
+              ) : null}
             </Card>
           ) : null}
 
@@ -179,8 +209,8 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
               {!erased ? (
                 <>
                   <p className="border-t border-[#EEF1F0] pt-3 text-xs text-muted-foreground">
-                    A exclusão troca o nome por &quot;Paciente excluído&quot; e apaga celular, convênio, data de nascimento, observações e os textos livres dos agendamentos. Os agendamentos
-                    continuam, para os indicadores. Não dá para desfazer.
+                    A exclusão troca o nome por &quot;Paciente excluído&quot; e apaga o cadastro inteiro (celular, e-mail, CPF, endereço, responsável, observações e o resto) e os textos
+                    livres dos agendamentos. Os agendamentos continuam, para os indicadores. Não dá para desfazer.
                   </p>
                   {crmConnected ? (
                     <p className="text-xs text-muted-foreground">
@@ -194,6 +224,16 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
           ) : null}
         </div>
       </div>
+
+      {editing ? (
+        <EditPatientPanel
+          practiceId={practiceId}
+          patientId={patient.id}
+          closeHref={path}
+          basics={{ name: patient.name, phone: patient.phone, insurance: patient.insurance ?? "", birthDate: patient.birthDate ?? "", notes: patient.notes ?? "" }}
+          profile={profileForm(profile)}
+        />
+      ) : null}
     </div>
   );
 }

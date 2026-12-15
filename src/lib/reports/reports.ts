@@ -72,6 +72,7 @@ async function factsOf(db: PracticeScopedClient, month: Month, where: Prisma.App
       priceCents: true,
       insurance: true,
       leadSource: true,
+      patient: { select: { leadSource: true } },
       professionalId: true,
       professional: { select: { name: true } },
       appointmentTypeId: true,
@@ -96,7 +97,8 @@ async function factsOf(db: PracticeScopedClient, month: Month, where: Prisma.App
         locationId: row.locationId,
         locationName: row.location.name,
         insurance: row.insurance,
-        leadSource: row.leadSource,
+        // Appointments made before the registration said it take the patient's (D-115).
+        leadSource: row.leadSource ?? row.patient.leadSource,
         weekday: local.weekday,
         hour: local.hour,
       },
@@ -155,7 +157,8 @@ function countBy<Row>(rows: readonly Row[], of: (row: Row) => { key: string; lab
 
 /**
  * Who is registered, who was seen in the twelve months up to the chosen one, and who is new
- * in it: the first appointment neither canceled nor rescheduled, which also names the source.
+ * in it: the first appointment neither canceled nor rescheduled. The source is the one in the
+ * registration (D-115); without it, the one that appointment has.
  */
 export async function loadPatientsReport(context: PracticeContext, month: Month, { limit }: ListOptions = {}) {
   assertCan(context, "reports:agenda");
@@ -177,6 +180,8 @@ export async function loadPatientsReport(context: PracticeContext, month: Month,
         id: true,
         name: true,
         phone: true,
+        leadSource: true,
+        referredBy: true,
         appointments: {
           where: PREDICTED,
           orderBy: { startsAt: "asc" },
@@ -190,7 +195,7 @@ export async function loadPatientsReport(context: PracticeContext, month: Month,
     .flatMap(({ appointments: [first], ...patient }) => {
       const firstDate = zonedDate(first.startsAt, first.location.timeZone);
       if (firstDate < start || firstDate >= endExclusive) return [];
-      const source = leadSourceGroup(first.leadSource);
+      const source = leadSourceGroup(patient.leadSource ?? first.leadSource);
       const insurance = insuranceGroup(first.insurance);
       return [
         {
@@ -204,6 +209,7 @@ export async function loadPatientsReport(context: PracticeContext, month: Month,
             status: first.status,
             professionalName: first.professional.name,
             leadSource: source.label,
+            referredBy: patient.referredBy,
             insurance: insurance.label,
           },
         },

@@ -76,6 +76,16 @@ describe("createAppointment", () => {
     expect(audit).toEqual([expect.objectContaining({ action: "appointment.created", entityType: "Appointment", changedFields: [] })]);
   });
 
+  it("starts from how the patient got to know the practice, unless this booking says another (D-115)", async () => {
+    const friend = await fixture.db.patient.create({ data: { practiceId: fixture.practiceId, name: "Origem Cadastro", phone: "+5585970110115", leadSource: "REFERRAL" } });
+    const sourceOf = async (id: string) => (await fixture.db.appointment.findUniqueOrThrow({ where: { id } })).leadSource;
+    const asRegistered = await createAppointment(secretary, booking({ patientId: friend.id }));
+    expect(await sourceOf(asRegistered.id)).toBe("REFERRAL");
+    const another = await createAppointment(secretary, booking({ patientId: friend.id, leadSource: "GOOGLE" }));
+    expect(await sourceOf(another.id)).toBe("GOOGLE");
+    await expect(createAppointment(secretary, booking({ patientId: friend.id, leadSource: "TV" as never }))).rejects.toMatchObject({ code: "invalid_lead_source" });
+  });
+
   it("uses the location's own time zone", async () => {
     const { id } = await createAppointment(secretary, booking({ locationId: fixture.locations.manaus.id, date: "2027-03-03", time: "08:00" }));
     expect((await fixture.db.appointment.findUniqueOrThrow({ where: { id } })).startsAt).toEqual(new Date("2027-03-03T12:00:00Z"));

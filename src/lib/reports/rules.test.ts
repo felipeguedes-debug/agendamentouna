@@ -90,7 +90,7 @@ describe("billingBy", () => {
         sources.map((leadSource, index) => fact("COMPLETED", 300 - index, { leadSource })),
         REPORT_GROUPS.leadSource,
       ).map((row) => row.label),
-    ).toEqual(["Instagram", "Indicação", "Não informada"]);
+    ).toEqual(["Instagram", "Indicação de paciente", "Não informada"]);
   });
 });
 

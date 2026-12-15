@@ -1,3 +1,5 @@
+import { LEAD_SOURCE_LABELS } from "@/lib/domain/labels";
+
 /**
  * Failures of the spreadsheet import (D-48), with the text shown to the user. A
  * file error stops the import before anything is written; a row error goes to
@@ -63,6 +65,11 @@ export const ROW_ERROR = {
   futureFinalStatus: "Agendamento futuro não pode estar Atendido nem Faltou.",
   invalidDuration: (value: string) => `Duração inválida: ${value}. Use minutos, de 5 a 480.`,
   invalidPrice: (value: string) => `Valor inválido: ${value}. Use 450 ou 450,00.`,
-  invalidLeadSource: (value: string) => `Origem inválida: ${value}. Use Instagram, Indicação, Site ou Outro.`,
+  invalidLeadSource: (value: string) => `Origem inválida: ${value}. Use ${new Intl.ListFormat("pt-BR", { type: "disjunction" }).format(Object.values(LEAD_SOURCE_LABELS))}.`,
+  invalidEmail: (value: string) => `E-mail inválido: ${value}.`,
+  invalidCpf: (value: string) => `CPF inválido: ${value}.`,
+  invalidPostalCode: (value: string) => `CEP inválido: ${value}. Use os 8 números.`,
+  invalidState: (value: string) => `UF inválida: ${value}. Use a sigla, como CE.`,
+  invalidGuardianPhone: (value: string) => `Telefone do responsável inválido: ${value}. Informe o DDD e o número.`,
   conflict: (details: string[]) => `Conflito de horário com: ${details.join("; ")}.`,
 } as const;

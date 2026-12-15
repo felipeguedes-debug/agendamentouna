@@ -1,4 +1,4 @@
-﻿nome;celular;convenio;observacoes;consentimento_whatsapp;data_nascimento
-Maria Exemplo da Silva;(85) 90000-0001;Particular;Prefere horários pela manhã;sim;05/03/1980
-João Exemplo Souza;85 90000-0002;Unimed;;não;12/11/1975
-Ana Exemplo Lima;+55 85 90000-0003;;;;
+﻿nome;celular;convenio;observacoes;consentimento_whatsapp;data_nascimento;como_conheceu;quem_indicou;email;cpf;profissao;cep;endereco;numero;complemento;bairro;cidade;uf;responsavel_nome;responsavel_telefone;responsavel_parentesco
+Maria Exemplo da Silva;(85) 90000-0001;Particular;Prefere horários pela manhã;sim;05/03/1980;Indicação de paciente;Ana Exemplo Lima;maria@example.com;111.444.777-35;Professora;60000-000;Rua Exemplo;100;Ap. 101;Centro;Fortaleza;CE;José Exemplo da Silva;(85) 90000-0009;Marido
+João Exemplo Souza;85 90000-0002;Unimed;;não;12/11/1975;Google;;joao@example.com;;;;;;;;Fortaleza;CE;;;
+Ana Exemplo Lima;+55 85 90000-0003;;;;;;;;;;;;;;;;;;;

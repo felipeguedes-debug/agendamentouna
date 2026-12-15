@@ -10,7 +10,7 @@ import { markForConfirmationPush, requestConfirmationPush } from "@/lib/push/que
 import { isCrmSyncedStatus } from "@/lib/crm/rules";
 import { markForGoogleSync, requestGoogleSync, supersedeGoogleChanges } from "@/lib/google/queue";
 import { formatTime, isIsoDate, isTime, zonedToUtc } from "@/lib/dates/zoned";
-import { STATUS_SOURCE_LABELS } from "@/lib/domain/labels";
+import { isLeadSource, STATUS_SOURCE_LABELS } from "@/lib/domain/labels";
 import { formatPhone } from "@/lib/patients/phone";
 import { DEFAULT_INSURANCE } from "@/lib/patients/patients";
 import { checkTransition, IMPORTABLE_STATUSES, OCCUPYING_STATUSES, type StatusActor } from "./status";
@@ -43,7 +43,6 @@ import { checkTransition, IMPORTABLE_STATUSES, OCCUPYING_STATUSES, type StatusAc
  *   status with the CRM as the actor and CRM as the source (D-66).
  */
 
-export const LEAD_SOURCES = ["INSTAGRAM", "REFERRAL", "WEBSITE", "OTHER"] as const satisfies readonly LeadSource[];
 const MAX_NOTE = 1000;
 const MAX_REASON = 500;
 const MAX_INSURANCE = 80;
@@ -221,7 +220,7 @@ async function prepareBooking(context: PracticeContext, input: CreateAppointment
   const priceCents = input.priceCents ?? typePrice;
   if (priceCents !== typePrice && !can(access.role, "appointments:edit-price")) throw new AgendaError("not_allowed", "Cannot change the price");
   if (!isValidPrice(priceCents)) throw new AgendaError("invalid_price", "Invalid price");
-  if (input.leadSource && !(LEAD_SOURCES as readonly string[]).includes(input.leadSource)) throw new AgendaError("invalid_text", "Invalid lead source");
+  if (input.leadSource && !isLeadSource(input.leadSource)) throw new AgendaError("invalid_lead_source", "Invalid lead source");
   const insurance = optionalText(input.insurance, MAX_INSURANCE) ?? patient.insurance ?? DEFAULT_INSURANCE;
   const internalNote = optionalText(input.internalNote, MAX_NOTE);
   const endsAt = new Date(startsAt.getTime() + durationMinutes * 60_000);
@@ -238,7 +237,8 @@ async function prepareBooking(context: PracticeContext, input: CreateAppointment
       endsAt,
       durationMinutes,
       priceCents,
-      leadSource: input.leadSource ?? null,
+      // Not said for this appointment: the one in the patient's registration (D-115).
+      leadSource: input.leadSource ?? patient.leadSource,
       insurance,
       internalNote,
       createdByUserId: context.user.id,

@@ -639,7 +639,7 @@ Decisões tomadas no Bloco 4 (consentimento, importação por planilha, pedidos 
   - **Lista:** `/conta/[id]/pacientes?busca=&pagina=`, 50 por página, por nome, sem os excluídos, com celular, convênio, consentimento atual, último atendimento e próximo agendamento em aberto. A busca é a mesma do novo agendamento (`patientSearchWhere`, D-45).
   - **Paciente:** `/conta/[id]/pacientes/[pacienteId]` mostra os dados, todos os agendamentos dele na conta, do mais recente ao mais antigo, com link para cada um (PRD 4, regra 7), o consentimento com o log e, para gestor e admin, exportação e exclusão. Paciente excluído abre com os agendamentos e sem dado pessoal. O detalhe do agendamento ganhou o link para o paciente e mostra quando a régua está desligada.
   - **Importação:** `/conta/[id]/pacientes/importar`, para gestor e admin, com os dois modelos, os relatórios e a ativação da régua em lote (D-48).
-  - Edição do cadastro do paciente (nome, celular, convênio, observações) ainda não existe; fica como próximo passo.
+  - Edição do cadastro do paciente (nome, celular, convênio, observações) ainda não existe; fica como próximo passo. Feita na D-115.
 - **Medição (PRD 7, menos de 500 ms com 50 mil pacientes por conta):** `npm run bench:search` recria o `agenda_test` com duas contas de 50 mil pacientes, 20 mil agendamentos e 30 mil consentimentos cada, e mede pelo cliente com escopo, como as telas chamam. Resultado em 28/10/2026, Postgres 17 no Docker Desktop, 30 execuções de cada:
 
   | Consulta | p50 | p95 |
@@ -1616,3 +1616,24 @@ Decisões tomadas para deixar o código publicável na Vercel com Supabase. Nada
   - A política de privacidade passa a citar a data, e com a versão nova dela o aviso do login volta uma vez por aparelho (D-106).
 - **No PRD:** seção 3 (entidade Paciente) e seção 4.
 
+### D-115 · Cadastro do paciente para o relacionamento do consultório
+
+- **Status:** Decidida em 15/12/2026, a pedido de Felipe Guedes, que escolheu os campos, o CPF opcional e a lista de origens.
+- **Problema:** o cadastro tinha nome, celular, convênio e nascimento. O consultório não tinha onde guardar como o paciente chegou, onde mora e quem responde por ele, e nome, convênio e observações não podiam ser corrigidos depois de salvos (ficou pendente na D-50).
+- **Decisão:**
+  - **Campos novos, todos opcionais:** como nos conheceu e quem indicou, e-mail, CPF, profissão, endereço (CEP, rua, número, complemento, bairro, cidade e UF) e responsável ou contato de emergência (nome, telefone e parentesco). Obrigatórios continuam só nome e celular.
+  - **Como nos conheceu** é uma lista fixa, igual em todas as contas: Instagram, Google, Site, Indicação de paciente, Indicação de médico, Convênio, Passou em frente e Outro. É a mesma lista da origem do lead do agendamento; a "Indicação" de antes passa a se chamar Indicação de paciente, e a planilha aceita os dois nomes.
+  - **Quem indicou** é texto livre, e não um vínculo com outro paciente: quem indica nem sempre é paciente da conta.
+  - **CPF** é conferido pelos dígitos verificadores e não precisa ser único: o responsável pode dar o próprio CPF para mais de um filho. Vê o CPF quem já vê a ficha (secretária, gestor e admin; o profissional não). Nenhum relatório nem planilha de relatório o mostra.
+  - **Ficha:** o cartão Cadastro mostra todos os campos, com "Não informado" no que falta, e Editar cadastro abre um painel (D-83) com tudo, inclusive nome, convênio e observações. Ele substitui os cartões Celular e Nascimento. O painel manda só o que mudou, para duas pessoas editando o mesmo paciente não desfazerem uma à outra.
+  - **Cadastro:** Adicionar paciente pergunta como nos conheceu e deixa o resto em Mais dados. O cadastro rápido dentro do agendamento ganha só essa pergunta: com o paciente ao telefone, o resto fica para a ficha.
+  - **Origem do agendamento:** já vem a do cadastro, e a secretária pode trocar naquele agendamento. Em Faturamento, vale a do agendamento e, sem ela, a do cadastro. Em Pacientes novos, vale a do cadastro e, sem ela, a do primeiro agendamento. Nada do que já estava gravado foi reescrito.
+  - **Relatório de pacientes:** a lista dos novos e a planilha mostram também quem indicou.
+  - **Importação:** quinze colunas novas e opcionais no modelo de pacientes. Valor inválido leva a linha ao relatório, como na D-48. Quem já está cadastrado continua sem mudança: completa-se pela ficha.
+  - **Nome alterado** vai para o título dos eventos do Google dos agendamentos em aberto, que leva o primeiro nome (D-62). O contato na Synkronos nunca é renomeado (D-68).
+  - **LGPD:** os campos entram na exportação e saem na exclusão (D-28, D-49). A auditoria guarda só os nomes dos campos. Nada vai para o Google, para a Synkronos nem para as mensagens. A política de privacidade passa a citá-los, inclusive os dados de terceiros (responsável e quem indicou), e o aviso do login volta uma vez por aparelho (D-106).
+- **O que fica de fora:**
+  - Preencher o endereço pelo CEP: mandaria o dado a um serviço de fora e exigiria abrir a CSP (D-102).
+  - A exclusão de um paciente não procura o nome dele em "quem indicou" de outros cadastros, que é texto livre, como as observações. A pedido do titular, o gestor corrige à mão.
+- **Testes:** `src/lib/patients/profile.test.ts`, `patients.test.ts` e `data-requests.test.ts`, os de importação e de relatórios, e o e2e (`telas.spec.ts`, `indicadores.spec.ts`).
+- **No PRD:** seção 3 (entidade Paciente), seção 4 (Agendamento) e seção 11 (Pacientes e Relatórios).

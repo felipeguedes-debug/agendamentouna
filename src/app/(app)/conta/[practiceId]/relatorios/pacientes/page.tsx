@@ -70,7 +70,10 @@ export default async function PatientsReportPage({ params, searchParams }: PageP
                 <TableCell className="tabular-nums">{row.phone || "—"}</TableCell>
                 <TableCell className="tabular-nums">{formatDateBr(row.firstDate)}</TableCell>
                 <TableCell>{row.professionalName}</TableCell>
-                <TableCell>{row.leadSource}</TableCell>
+                <TableCell>
+                  {row.leadSource}
+                  {row.referredBy ? <span className="block text-xs text-muted-foreground">{row.referredBy}</span> : null}
+                </TableCell>
                 <TableCell className="pr-4">
                   <StatusBadge status={row.status} />
                 </TableCell>

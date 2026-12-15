@@ -44,12 +44,26 @@ export const STATUS_SOURCE_LABELS: Record<StatusChangeSource, string> = {
   SYSTEM: "Sistema",
 };
 
+/** "Como nos conheceu" (D-115), in the order the lists show it. */
 export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
   INSTAGRAM: "Instagram",
-  REFERRAL: "Indicação",
+  GOOGLE: "Google",
   WEBSITE: "Site",
+  REFERRAL: "Indicação de paciente",
+  DOCTOR_REFERRAL: "Indicação de médico",
+  INSURANCE: "Convênio",
+  WALK_IN: "Passou em frente",
   OTHER: "Outro",
 };
+
+export function isLeadSource(value: string): value is LeadSource {
+  return Object.hasOwn(LEAD_SOURCE_LABELS, value);
+}
+
+/** The sources in which somebody sent the patient, and "Quem indicou" makes sense. */
+export function isReferral(source: string) {
+  return source === "REFERRAL" || source === "DOCTOR_REFERRAL";
+}
 
 export const FLAG_LABELS: Record<AppointmentFlagType, string> = {
   RESCHEDULE_REQUESTED: "Pediu remarcação",

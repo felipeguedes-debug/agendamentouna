@@ -2,6 +2,7 @@ import type { AppointmentStatus, LeadSource } from "@/generated/prisma/enums";
 import { IMPORTABLE_STATUSES } from "@/lib/appointments/status";
 import { isIsoDate, type IsoDate } from "@/lib/dates/zoned";
 import { LEAD_SOURCE_LABELS, STATUS_LABELS } from "@/lib/domain/labels";
+import type { ProfileField } from "@/lib/patients/profile";
 import { normalizeHeader } from "./csv";
 
 /**
@@ -20,7 +21,41 @@ export const PATIENT_COLUMNS: readonly ColumnSpec[] = [
   { key: "observacoes", required: false, aliases: ["observacao", "obs"] },
   { key: "consentimento_whatsapp", required: false, aliases: ["aceita_whatsapp", "consentimento"] },
   { key: "data_nascimento", required: false, aliases: ["nascimento", "data_de_nascimento", "dt_nascimento"] },
+  { key: "como_conheceu", required: false, aliases: ["como_nos_conheceu", "origem", "origem_do_lead"] },
+  { key: "quem_indicou", required: false, aliases: ["indicado_por"] },
+  { key: "email", required: false, aliases: ["e_mail"] },
+  { key: "cpf", required: false, aliases: [] },
+  { key: "profissao", required: false, aliases: ["ocupacao"] },
+  { key: "cep", required: false, aliases: [] },
+  { key: "endereco", required: false, aliases: ["rua", "logradouro"] },
+  { key: "numero", required: false, aliases: ["numero_do_endereco"] },
+  { key: "complemento", required: false, aliases: [] },
+  { key: "bairro", required: false, aliases: [] },
+  { key: "cidade", required: false, aliases: ["municipio"] },
+  { key: "uf", required: false, aliases: ["estado"] },
+  { key: "responsavel_nome", required: false, aliases: ["responsavel", "nome_do_responsavel"] },
+  { key: "responsavel_telefone", required: false, aliases: ["responsavel_celular", "telefone_do_responsavel", "celular_do_responsavel"] },
+  { key: "responsavel_parentesco", required: false, aliases: ["parentesco"] },
 ];
+
+/** The column of each field of the patient's registration (D-115). */
+export const PROFILE_COLUMNS: Record<ProfileField, string> = {
+  leadSource: "como_conheceu",
+  referredBy: "quem_indicou",
+  email: "email",
+  cpf: "cpf",
+  occupation: "profissao",
+  postalCode: "cep",
+  addressStreet: "endereco",
+  addressNumber: "numero",
+  addressComplement: "complemento",
+  addressDistrict: "bairro",
+  addressCity: "cidade",
+  addressState: "uf",
+  guardianName: "responsavel_nome",
+  guardianPhone: "responsavel_telefone",
+  guardianRelationship: "responsavel_parentesco",
+};
 
 export const AGENDA_COLUMNS: readonly ColumnSpec[] = [
   { key: "data", required: true, aliases: ["dia"] },
@@ -102,9 +137,11 @@ export function parseImportStatus(value: string): AppointmentStatus | null {
   return IMPORTABLE_STATUSES.find((status) => matchKey(STATUS_LABELS[status]) === text) ?? null;
 }
 
+/** By its label; "Indicação" alone, as the templates said before D-115, is another patient's. */
 export function parseLeadSource(value: string): LeadSource | null | "invalid" {
   const text = matchKey(value);
   if (!text) return null;
+  if (text === "indicacao") return "REFERRAL";
   const entry = Object.entries(LEAD_SOURCE_LABELS).find(([, label]) => matchKey(label) === text);
   return entry ? (entry[0] as LeadSource) : "invalid";
 }

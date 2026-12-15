@@ -12,6 +12,7 @@ import { isIsoDate } from "@/lib/dates/zoned";
 import { isManualConsentChannel } from "@/lib/domain/consent";
 import { parseMoneyToCents } from "@/lib/domain/money";
 import { createPatientQuick, searchPatients, type PatientOption } from "@/lib/patients/patients";
+import type { ProfileInput } from "@/lib/patients/profile";
 
 /**
  * Server Actions of the agenda. Each one checks access and permission with the
@@ -34,7 +35,7 @@ export async function searchPatientsAction(practiceId: string, term: string): Pr
 
 export async function createPatientAction(
   practiceId: string,
-  input: { name: string; phone: string; insurance: string; birthDate: string; consentChannel: string | null },
+  input: { name: string; phone: string; insurance: string; birthDate: string; notes?: string; profile?: ProfileInput; consentChannel: string | null },
 ): Promise<{ patient?: PatientOption; error?: string; existing?: { id: string; name: string } }> {
   const context = await requirePracticePermission(practiceId, BOOKING);
   const { consentChannel } = input;

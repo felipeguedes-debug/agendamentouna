@@ -5,6 +5,7 @@ import type { Role } from "@/generated/prisma/enums";
 import type { PracticeContext } from "@/lib/auth/access";
 import { can, invitableRoles } from "@/lib/auth/permissions";
 import { isUuid, prisma } from "@/lib/db";
+import { isValidEmail, normalizeEmail } from "@/lib/domain/email";
 import { ROLE_LABELS } from "@/lib/domain/labels";
 import { getEmailSender, type EmailMessage, type EmailSender } from "@/lib/email/sender";
 import { appBaseUrl } from "@/lib/env";
@@ -23,21 +24,12 @@ export const INVITATION_TTL_DAYS = 7;
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DAY_MS = 86_400_000;
 
 export type InvitationStatus = "pending" | "expired" | "used" | "revoked";
 
-export function normalizeEmail(value: string) {
-  return value.trim().toLowerCase();
-}
-
 export function hashInvitationToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
-}
-
-export function isValidEmail(email: string) {
-  return EMAIL.test(email);
 }
 
 export function invitationLink(baseUrl: string, token: string) {

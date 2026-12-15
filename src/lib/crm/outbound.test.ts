@@ -3,7 +3,7 @@ import { changeAppointmentStatus, createAppointment, rescheduleAppointment } fro
 import type { PracticeContext } from "@/lib/auth/access";
 import { forPractice, prisma } from "@/lib/db";
 import { inngest } from "@/lib/inngest/client";
-import { createPatientQuick, updatePatientPhone } from "@/lib/patients/patients";
+import { createPatientQuick, updatePatient } from "@/lib/patients/patients";
 import { addInstance, dayAhead } from "../../../tests/helpers/cadence";
 import { connectCrm, crmAccountOf, crmContactOf, crmStateOf, failingCrm } from "../../../tests/helpers/crm";
 import { contextAs, createAgendaFixture, type AgendaFixture } from "../../../tests/helpers/practice";
@@ -298,7 +298,7 @@ describe("the export of patients", () => {
 
     const newPhone = uniquePhone();
     send.mockClear();
-    await updatePatientPhone(secretary, { patientId: option.id, phone: newPhone });
+    await updatePatient(secretary, { patientId: option.id, phone: newPhone });
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ name: CRM_EXPORT_EVENT }));
     await exportToCrm(practiceId);
 

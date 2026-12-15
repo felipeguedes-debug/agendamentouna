@@ -168,7 +168,11 @@ As etiquetas "Agenda: ..." são saída do sistema e não fazem nada se aplicadas
 
 **Pacientes › Importar.** Baixe os modelos na própria tela e importe nesta ordem:
 
-1. **Pacientes** (`nome;celular;convenio;observacoes;consentimento_whatsapp;data_nascimento`). O celular identifica o paciente: quem já existe não é duplicado nem alterado. Sem `sim` no consentimento, o paciente fica fora da régua até ser marcado na ficha. A data de nascimento (DD/MM/AAAA) é opcional e alimenta o relatório de Aniversariantes (D-114).
+1. **Pacientes** (`nome;celular;convenio;observacoes;consentimento_whatsapp;data_nascimento;...`). O celular identifica o paciente: quem já existe não é duplicado nem alterado. Sem `sim` no consentimento, o paciente fica fora da régua até ser marcado na ficha. A data de nascimento (DD/MM/AAAA) é opcional e alimenta o relatório de Aniversariantes (D-114).
+   - **Só `nome` e `celular` são obrigatórios.** As outras colunas do modelo são opcionais e podem ficar de fora: como conheceu o consultório, quem indicou, e-mail, CPF, profissão, endereço e responsável (D-115).
+   - **`como_conheceu`** aceita: Instagram, Google, Site, Indicação de paciente, Indicação de médico, Convênio, Passou em frente e Outro.
+   - **CPF, CEP, UF ou e-mail inválido** põe a linha no relatório de erros. Corrija a célula ou deixe-a vazia.
+   - O que faltar entra depois, na ficha do paciente, em **Editar cadastro**.
 2. **Agenda** (`data;hora;profissional;unidade;tipo;paciente;celular;...`). Profissional, unidade e tipo têm de estar escritos como no cadastro. Reenviar a mesma planilha não duplica.
 
 Linhas com erro não entram e voltam num relatório, que não fica guardado: corrija e reenvie só essas.

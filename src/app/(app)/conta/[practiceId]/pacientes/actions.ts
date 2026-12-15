@@ -9,7 +9,8 @@ import { importPatients } from "@/lib/imports/patients-import";
 import type { ImportReport } from "@/lib/imports/sheet";
 import { isManualConsentChannel, recordConsent } from "@/lib/patients/consent";
 import { erasePatient, exportPatientData, type PatientExport } from "@/lib/patients/data-requests";
-import { searchPatients, updatePatientBirthDate, updatePatientPhone } from "@/lib/patients/patients";
+import { searchPatients, updatePatient } from "@/lib/patients/patients";
+import type { ProfileInput } from "@/lib/patients/profile";
 
 /**
  * Server Actions of the Pacientes screens (D-47 to D-50). Each one checks access
@@ -44,23 +45,16 @@ export async function recordConsentAction(practiceId: string, patientId: string,
   return {};
 }
 
-export async function updatePatientPhoneAction(practiceId: string, patientId: string, _state: ActionResult, formData: FormData): Promise<ActionResult> {
+export async function updatePatientAction(
+  practiceId: string,
+  patientId: string,
+  input: { name?: string; phone?: string; insurance?: string; birthDate?: string; notes?: string; profile?: ProfileInput },
+): Promise<ActionResult & { existing?: { id: string; name: string } }> {
   const context = await requirePracticePermission(practiceId, "appointments:manage");
   try {
-    await updatePatientPhone(context, { patientId, phone: String(formData.get("phone") ?? "") });
+    await updatePatient(context, { ...input, patientId });
   } catch (error) {
-    return failure(error);
-  }
-  refresh();
-  return {};
-}
-
-export async function updatePatientBirthDateAction(practiceId: string, patientId: string, _state: ActionResult, formData: FormData): Promise<ActionResult> {
-  const context = await requirePracticePermission(practiceId, "appointments:manage");
-  try {
-    await updatePatientBirthDate(context, { patientId, birthDate: String(formData.get("birthDate") ?? "") });
-  } catch (error) {
-    return failure(error);
+    return { ...failure(error), existing: error instanceof AgendaError ? error.patient : undefined };
   }
   refresh();
   return {};

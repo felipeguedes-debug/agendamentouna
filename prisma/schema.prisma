@@ -67,11 +67,16 @@ enum AppointmentFlagType {
   MANUAL_CONTACT
 }
 
+// How the patient got to know the practice (D-115). REFERRAL is another patient's.
 enum LeadSource {
   INSTAGRAM
   REFERRAL
   WEBSITE
   OTHER
+  GOOGLE
+  DOCTOR_REFERRAL
+  INSURANCE
+  WALK_IN
 }
 
 enum ConsentChannel {
@@ -721,31 +726,53 @@ model TimeBlock {
 // After an erasure request (D-28) name becomes "Paciente excluído", the other
 // personal fields are cleared and anonymizedAt is set.
 model Patient {
-  id                  String    @id @default(uuid()) @db.Uuid
-  practiceId          String    @db.Uuid
-  name                String
+  id                   String      @id @default(uuid()) @db.Uuid
+  practiceId           String      @db.Uuid
+  name                 String
   // E.164, unique per practice: the import deduplicates on it (D-18).
-  phone               String?
-  insurance           String?   @default("Particular")
-  notes               String?
+  phone                String?
+  insurance            String?     @default("Particular")
+  notes                String?
   // Optional (D-114). birthdayKey is its month and day (1215), kept by the
   // patient_birthday_key trigger for the birthdays report. Never written by the application.
-  birthDate           DateTime? @db.Date
-  birthdayKey         Int?      @db.SmallInt
+  birthDate            DateTime?   @db.Date
+  birthdayKey          Int?        @db.SmallInt
+  // The registration for the practice's relationship with the patient, all optional
+  // (D-115). Read and checked only by src/lib/patients/profile.ts. They stay here:
+  // neither SynkronosCRM, Google nor the messages get them.
+  leadSource           LeadSource?
+  referredBy           String?
+  email                String?
+  // Eleven digits, without punctuation.
+  cpf                  String?
+  occupation           String?
+  // Eight digits, without punctuation.
+  postalCode           String?
+  addressStreet        String?
+  addressNumber        String?
+  addressComplement    String?
+  addressDistrict      String?
+  addressCity          String?
+  // The two letters of the state.
+  addressState         String?
+  // Who answers for the patient, or whom to call in an emergency. The phone is E.164.
+  guardianName         String?
+  guardianPhone        String?
+  guardianRelationship String?
   // lower(unaccent(name)), kept by the patient_search_name trigger for the
   // accent-insensitive search (D-45). Never written by the application.
-  searchName          String    @default("")
-  anonymizedAt        DateTime? @db.Timestamptz(3)
+  searchName           String      @default("")
+  anonymizedAt         DateTime?   @db.Timestamptz(3)
   // Its contact in SynkronosCRM (D-68). The export runs while crmSyncRequestedAt is
   // set; crmEraseRequestedAt asks it to take back what the agenda wrote there (D-28).
-  crmContactId        String?
-  crmSyncRequestedAt  DateTime? @db.Timestamptz(3)
-  crmSyncRetryAt      DateTime? @db.Timestamptz(3)
-  crmSyncAttempts     Int       @default(0)
-  crmSyncError        String?
-  crmEraseRequestedAt DateTime? @db.Timestamptz(3)
-  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+  crmContactId         String?
+  crmSyncRequestedAt   DateTime?   @db.Timestamptz(3)
+  crmSyncRetryAt       DateTime?   @db.Timestamptz(3)
+  crmSyncAttempts      Int         @default(0)
+  crmSyncError         String?
+  crmEraseRequestedAt  DateTime?   @db.Timestamptz(3)
+  createdAt            DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime    @updatedAt @db.Timestamptz(3)
 
   practice         Practice          @relation(fields: [practiceId], references: [id])
   consents         ContactConsent[]

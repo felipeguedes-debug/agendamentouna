@@ -67,7 +67,7 @@ O modelo é Organização > Conta (consultório) > Profissional, e um usuário p
 | Profissional | Quem atende, dentro de uma conta. Agenda própria, um Google Agenda vinculado e um canal de WhatsApp próprio (instância WhatsAPI); atende em uma ou mais unidades. O mesmo médico em duas contas são dois Profissionais, que podem apontar para o mesmo Usuário e o mesmo Vínculo Google (D-04) | Médico, dentista, enfermeira esteta |
 | Vínculo Google | Autorização OAuth de uma conta Google, com refresh token criptografado; serve a todos os Profissionais da mesma pessoa (D-01, D-04) | Google Agenda do Dr. Otávio |
 | Usuário | Pessoa que faz login. Recebe um papel por conta | Secretária, gestor, o próprio profissional |
-| Paciente | Cadastro por conta (nome, celular, convênio, data de nascimento opcional, consentimento de contato). Não é usuário (D-114) |  |
+| Paciente | Cadastro por conta: nome, celular, convênio e consentimento de contato; opcionais, data de nascimento, como nos conheceu e quem indicou, e-mail, CPF, profissão, endereço, responsável ou contato de emergência e observações. Não é usuário (D-114, D-115) |  |
 
 **Papéis por conta.**
 
@@ -111,7 +111,7 @@ Cada horário nasce com um tipo de atendimento, e o tipo carrega categoria, dura
 | Régua | Qual cadência de lembrete se aplica (seção 6) |
 | Permite agendamento online | Sim ou não (fase 3, D-27) |
 
-**Agendamento.** Campos obrigatórios: paciente (busca por nome ou celular, sem acento; cadastro rápido inline com nome, celular, convênio e data de nascimento opcional, D-45, D-114), profissional, unidade (pré-selecionada quando o profissional atende em uma só), tipo (só os que o profissional atende naquela unidade, D-110), data e hora. Opcionais: observação interna (não vai para o paciente nem para o Google), origem do lead (Instagram, indicação, site, outro) e convênio como campo simples de texto (padrão Particular; sem guia nem TISS). Status: Agendado > Confirmado > Chegou > Em atendimento > Atendido, com saídas Faltou, Cancelado pelo paciente, Cancelado pelo consultório e Reagendado (D-10). Reagendar cria um agendamento novo ligado ao original, que fica com status Reagendado (D-11); o novo mantém tipo, duração e valor (D-44). Toda mudança de status fica no histórico com autor e hora.
+**Agendamento.** Campos obrigatórios: paciente (busca por nome ou celular, sem acento; cadastro rápido inline com nome, celular, convênio e, opcionais, data de nascimento e como nos conheceu, D-45, D-114, D-115), profissional, unidade (pré-selecionada quando o profissional atende em uma só), tipo (só os que o profissional atende naquela unidade, D-110), data e hora. Opcionais: observação interna (não vai para o paciente nem para o Google), origem do lead (Instagram, Google, site, indicação de paciente, indicação de médico, convênio, passou em frente, outro; já vem a do cadastro do paciente, D-115) e convênio como campo simples de texto (padrão Particular; sem guia nem TISS). Status: Agendado > Confirmado > Chegou > Em atendimento > Atendido, com saídas Faltou, Cancelado pelo paciente, Cancelado pelo consultório e Reagendado (D-10). Reagendar cria um agendamento novo ligado ao original, que fica com status Reagendado (D-11); o novo mantém tipo, duração e valor (D-44). Toda mudança de status fica no histórico com autor e hora.
 
 **Transições de status (D-11).**
 
@@ -346,7 +346,7 @@ Cinco telas principais têm mockup; os [mockups](https://claude.ai/artifact/5NFz
 
 | Tela | O que faz | Seção do PRD |
 | --- | --- | --- |
-| Pacientes | Lista, busca ao digitar, adicionar paciente, Agendar na linha, consentimento, celular, todos os agendamentos do paciente, importação CSV com ativação da régua em lote, exportação e exclusão do titular (D-47 a D-50, D-68, D-89) | 4, 7 |
+| Pacientes | Lista, busca ao digitar, adicionar paciente, Agendar na linha, cadastro completo com Editar cadastro (D-115), consentimento, todos os agendamentos do paciente, importação CSV com ativação da régua em lote, exportação e exclusão do titular (D-47 a D-50, D-68, D-89) | 4, 7 |
 | Usuários e papéis | Convite, papéis por conta, desligamento | 3 |
 | Nome da conta | Nome da conta, que o gestor muda, e nome da organização, que só o admin dela muda; os dois aparecem no topo (D-109) | 3 |
 | Contas da organização | Só o admin da organização: as contas dela e uma conta nova, com nome, primeira unidade, endereço e fuso; ao criar, ele vai para as Configurações da conta nova (D-111) | 3 |
@@ -360,7 +360,7 @@ Cinco telas principais têm mockup; os [mockups](https://claude.ai/artifact/5NFz
 | Primeiros passos | Pop-up do primeiro acesso a cada conta, com a lista do papel: montar a conta (admin e gestor), o dia a dia da agenda (secretária) ou o Google e o app (profissional). Cada passo leva à tela e se marca sozinho; fechada, reabre pelo menu do usuário ou por Mais (D-112) | 3 |
 | Log de disparos por agendamento | Passos, entrega e resposta, na aba Mensagens do agendamento (D-83) | 6 |
 | Indicadores | Indicadores da seção 8, por conta, para gestor e admin, com o consolidado da organização para o admin (D-26, D-74, D-75) | 8 |
-| Relatórios | O item do menu que reúne, em abas, Indicadores, Faturamento (previsto, realizado e Sem baixa por profissional, tipo, convênio, unidade e origem, mês a mês), Pacientes (novos por origem e convênio), Faltas (por dia, horário, profissional e tipo, e reincidentes), Aniversariantes e Reativação (quem não volta há 3, 6 ou 12 meses). Cada papel vê as abas que pode; gestor e admin baixam em planilha, com auditoria (D-113) | 3, 8 |
+| Relatórios | O item do menu que reúne, em abas, Indicadores, Faturamento (previsto, realizado e Sem baixa por profissional, tipo, convênio, unidade e origem, mês a mês), Pacientes (novos por origem e convênio, com quem indicou), Faltas (por dia, horário, profissional e tipo, e reincidentes), Aniversariantes e Reativação (quem não volta há 3, 6 ou 12 meses). Cada papel vê as abas que pode; gestor e admin baixam em planilha, com auditoria (D-113) | 3, 8 |
 | Saúde da operação | Entrega de WhatsApp, motivos do que não saiu, instâncias, filas e falhas do Google e do CRM e erros por rota, para gestor e admin, com a tabela por conta para o admin (D-101) | 7 |
 | Página inicial e política de privacidade | Públicas, sem login, com texto provisório: a verificação do Google pede as duas (D-99). A página inicial fica em `/inicio`, o endereço informado ao Google, e `/` vai para o login (D-106) | 7 |
 | Aviso antes do login | Por cima do login, uma vez por aparelho: Li e concordo com os Termos de uso e a Política de privacidade, ou Não concordo, que não deixa entrar (D-106) | 3, 7 |

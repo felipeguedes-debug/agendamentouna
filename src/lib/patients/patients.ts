@@ -1,14 +1,17 @@
+import type { LeadSource } from "@/generated/prisma/enums";
 import type { PracticeContext } from "@/lib/auth/access";
 import { can, type Permission } from "@/lib/auth/permissions";
 import { isUuid } from "@/lib/db";
-import { AgendaError } from "@/lib/agenda/errors";
+import { AgendaError, type AgendaErrorCode } from "@/lib/agenda/errors";
 import { agendaTimeZone } from "@/lib/agenda/time-zone";
 import { OPEN_STATUSES } from "@/lib/appointments/status";
 import { markPatientsForCrmSync, requestCrmSync } from "@/lib/crm/queue";
 import { todayIn } from "@/lib/dates/zoned";
+import { markForGoogleSync, requestGoogleSync } from "@/lib/google/queue";
 import { birthDateFromDb, birthDateToDb, parseBirthDate } from "./birth-date";
 import { consentHistory, consentStateOf, isManualConsentChannel, latestConsents, type ConsentState, type ManualConsentChannel } from "./consent";
 import { formatPhone, normalizePhone, phoneDigits } from "./phone";
+import { PROFILE_FIELDS, readProfile, type PatientProfile, type ProfileField, type ProfileInput } from "./profile";
 
 /**
  * Patients of a practice: the search and quick registration of the booking form
@@ -23,12 +26,15 @@ const MIN_TERM = 2;
 const MIN_PHONE_DIGITS = 4;
 const MAX_NAME = 120;
 const MAX_INSURANCE = 80;
+const MAX_NOTES = 1000;
 
 export type PatientOption = {
   id: string;
   name: string;
   phone: string;
   insurance: string;
+  /** How they got to know the practice: the new appointment starts from it (D-115). */
+  leadSource: LeadSource | null;
   lastVisitAt: Date | null;
   acceptsWhatsapp: boolean;
 };
@@ -75,7 +81,7 @@ export async function patientActivity(context: PracticeContext, ids: string[], n
   return (id: string) => ({ consent: consents.get(id) ?? ("unknown" as const), lastVisitAt: visits.get(id) ?? null, nextAppointmentAt: nextByPatient.get(id) ?? null });
 }
 
-async function toOptions(context: PracticeContext, patients: { id: string; name: string; phone: string | null; insurance: string | null }[]) {
+async function toOptions(context: PracticeContext, patients: { id: string; name: string; phone: string | null; insurance: string | null; leadSource: LeadSource | null }[]) {
   const ids = patients.map((patient) => patient.id);
   if (ids.length === 0) return [];
   const [visits, consents] = await Promise.all([lastVisits(context, ids), latestConsents(context, ids)]);
@@ -85,6 +91,7 @@ async function toOptions(context: PracticeContext, patients: { id: string; name:
       name: patient.name,
       phone: formatPhone(patient.phone),
       insurance: patient.insurance ?? DEFAULT_INSURANCE,
+      leadSource: patient.leadSource,
       lastVisitAt: visits.get(patient.id) ?? null,
       acceptsWhatsapp: consents.get(patient.id) === "granted",
     }),
@@ -95,7 +102,7 @@ async function toOptions(context: PracticeContext, patients: { id: string; name:
 export async function patientOption(context: PracticeContext, patientId: string): Promise<PatientOption | null> {
   assertCan(context, "appointments:manage");
   if (!isUuid(patientId)) return null;
-  const patient = await context.db.patient.findFirst({ where: { id: patientId, anonymizedAt: null }, select: { id: true, name: true, phone: true, insurance: true } });
+  const patient = await context.db.patient.findFirst({ where: { id: patientId, anonymizedAt: null }, select: { id: true, name: true, phone: true, insurance: true, leadSource: true } });
   return patient ? (await toOptions(context, [patient]))[0] : null;
 }
 
@@ -107,7 +114,7 @@ export async function searchPatients(context: PracticeContext, term: string, lim
     where: { anonymizedAt: null, ...search },
     orderBy: { name: "asc" },
     take: limit,
-    select: { id: true, name: true, phone: true, insurance: true },
+    select: { id: true, name: true, phone: true, insurance: true, leadSource: true },
   });
   return toOptions(context, patients);
 }
@@ -119,19 +126,62 @@ async function typedBirthDate({ db }: PracticeContext, text: string, now: Date) 
   return birthDateToDb(birthDate);
 }
 
+function typedName(text: string) {
+  const name = text.trim().replace(/\s+/g, " ");
+  if (!name) throw new AgendaError("name_required", "Name is required");
+  if (name.length > MAX_NAME) throw new AgendaError("invalid_text", "Text too long");
+  return name;
+}
+
+function typedPhone(text: string) {
+  const phone = normalizePhone(text);
+  if (!phone) throw new AgendaError("invalid_phone", "Invalid phone");
+  return phone;
+}
+
+function typedText(text: string, max: number) {
+  const value = text.trim();
+  if (value.length > max) throw new AgendaError("invalid_text", "Text too long");
+  return value || null;
+}
+
+const PROFILE_ERRORS: Partial<Record<ProfileField, AgendaErrorCode>> = {
+  leadSource: "invalid_lead_source",
+  email: "invalid_email",
+  cpf: "invalid_cpf",
+  postalCode: "invalid_postal_code",
+  addressState: "invalid_state",
+  guardianPhone: "invalid_guardian_phone",
+};
+
+/** The registration's optional fields (D-115); the first one that is wrong is the error. */
+function typedProfile(input: ProfileInput) {
+  const { profile, problems } = readProfile(input);
+  const [problem] = problems;
+  if (problem) throw new AgendaError((problem.reason === "invalid" && PROFILE_ERRORS[problem.field]) || "invalid_text", `${problem.field}: ${problem.reason}`);
+  return profile;
+}
+
 export async function createPatientQuick(
   context: PracticeContext,
-  input: { name: string; phone: string; insurance?: string | null; birthDate?: string | null; consentChannel?: ManualConsentChannel | null },
+  input: {
+    name: string;
+    phone: string;
+    insurance?: string | null;
+    birthDate?: string | null;
+    notes?: string | null;
+    profile?: ProfileInput;
+    consentChannel?: ManualConsentChannel | null;
+  },
   now = new Date(),
 ): Promise<PatientOption> {
   assertCan(context, "appointments:manage");
-  const name = input.name.trim().replace(/\s+/g, " ");
-  if (!name) throw new AgendaError("name_required", "Name is required");
-  const insurance = input.insurance?.trim() || DEFAULT_INSURANCE;
-  if (name.length > MAX_NAME || insurance.length > MAX_INSURANCE) throw new AgendaError("invalid_text", "Text too long");
-  const phone = normalizePhone(input.phone);
-  if (!phone) throw new AgendaError("invalid_phone", "Invalid phone");
+  const name = typedName(input.name);
+  const insurance = typedText(input.insurance ?? "", MAX_INSURANCE) ?? DEFAULT_INSURANCE;
+  const phone = typedPhone(input.phone);
   const birthDate = await typedBirthDate(context, input.birthDate ?? "", now);
+  const notes = typedText(input.notes ?? "", MAX_NOTES);
+  const profile = typedProfile(input.profile ?? {});
   // Consent collected at registration (PRD 6, rule 1; D-47); without it nothing is recorded.
   const channel = input.consentChannel ?? null;
   if (channel !== null && !isManualConsentChannel(channel)) throw new AgendaError("invalid_channel", "Invalid consent channel");
@@ -151,7 +201,7 @@ export async function createPatientQuick(
   });
   const patient = await db
     .$transaction(async (tx) => {
-      const created = await tx.patient.create({ data: { practiceId: access.practiceId, name, phone, insurance, birthDate } });
+      const created = await tx.patient.create({ data: { ...profile, practiceId: access.practiceId, name, phone, insurance, birthDate, notes } });
       await tx.auditEvent.create({ data: audit("patient.created", "Patient", created.id, []) });
       if (channel) {
         const consent = await tx.contactConsent.create({
@@ -173,46 +223,61 @@ export async function createPatientQuick(
   return (await toOptions(context, [patient]))[0];
 }
 
-/** The patient's phone changes here and in the contact in SynkronosCRM (PRD 6, D-68). The cadence reads it when sending. */
-export async function updatePatientPhone(context: PracticeContext, input: { patientId: string; phone: string }, now = new Date()) {
+const sameValue = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b);
+
+/**
+ * The patient's registration, edited on their page (D-115): what is not in the input stays
+ * as it is. A new phone also goes to the contact in SynkronosCRM (PRD 6, D-68), and the
+ * cadence reads it when sending; a new name, to the Google events of the open appointments,
+ * which carry the first name (D-62). Nothing else leaves the system.
+ */
+export async function updatePatient(
+  context: PracticeContext,
+  input: { patientId: string; name?: string; phone?: string; insurance?: string; birthDate?: string; notes?: string; profile?: ProfileInput },
+  now = new Date(),
+) {
   assertCan(context, "appointments:manage");
   const { user, access, db } = context;
-  const patient = isUuid(input.patientId) ? await db.patient.findFirst({ where: { id: input.patientId, anonymizedAt: null }, select: { id: true, phone: true } }) : null;
+  const patient = isUuid(input.patientId) ? await db.patient.findFirst({ where: { id: input.patientId, anonymizedAt: null } }) : null;
   if (!patient) throw new AgendaError("patient_unavailable", "Patient not found");
-  const phone = normalizePhone(input.phone);
-  if (!phone) throw new AgendaError("invalid_phone", "Invalid phone");
-  if (phone === patient.phone) return;
-  const taken = await db.patient.findFirst({ where: { phone, id: { not: patient.id } }, select: { id: true, name: true } });
-  if (taken) throw new AgendaError("phone_taken", "Phone already registered", { patient: taken });
-  await db
+
+  const typed = {
+    ...(input.name !== undefined ? { name: typedName(input.name) } : {}),
+    ...(input.phone !== undefined ? { phone: typedPhone(input.phone) } : {}),
+    ...(input.insurance !== undefined ? { insurance: typedText(input.insurance, MAX_INSURANCE) ?? DEFAULT_INSURANCE } : {}),
+    ...(input.birthDate !== undefined ? { birthDate: await typedBirthDate(context, input.birthDate, now) } : {}),
+    ...(input.notes !== undefined ? { notes: typedText(input.notes, MAX_NOTES) } : {}),
+    ...typedProfile(input.profile ?? {}),
+  };
+  const data = Object.fromEntries(Object.entries(typed).filter(([field, value]) => !sameValue(value, patient[field as keyof typeof typed]))) as typeof typed;
+  const changedFields = Object.keys(data);
+  if (changedFields.length === 0) return;
+  if (data.phone) {
+    const taken = await db.patient.findFirst({ where: { phone: data.phone, id: { not: patient.id } }, select: { id: true, name: true } });
+    if (taken) throw new AgendaError("phone_taken", "Phone already registered", { patient: taken });
+  }
+
+  const withEvents = await db
     .$transaction(async (tx) => {
-      await tx.patient.update({ where: { id: patient.id }, data: { phone } });
+      // An erasure meanwhile wins: nothing personal comes back (D-28).
+      const { count } = await tx.patient.updateMany({ where: { id: patient.id, anonymizedAt: null }, data });
+      if (count === 0) throw new AgendaError("patient_unavailable", "Erased concurrently");
       await tx.auditEvent.create({
-        data: { practiceId: access.practiceId, actorType: "USER", actorUserId: user.id, action: "patient.updated", entityType: "Patient", entityId: patient.id, changedFields: ["phone"] },
+        data: { practiceId: access.practiceId, actorType: "USER", actorUserId: user.id, action: "patient.updated", entityType: "Patient", entityId: patient.id, changedFields },
       });
-      await markPatientsForCrmSync(tx, [patient.id], now);
+      if (data.phone) await markPatientsForCrmSync(tx, [patient.id], now);
+      if (!data.name) return [];
+      const open = await tx.appointment.findMany({ where: { patientId: patient.id, googleEventId: { not: null }, status: { in: [...OPEN_STATUSES] } }, select: { id: true } });
+      const ids = open.map(({ id }) => id);
+      await markForGoogleSync(tx, ids, now);
+      return ids;
     })
     .catch((error: unknown) => {
       if ((error as { code?: unknown }).code === "P2002") throw new AgendaError("phone_taken", "Phone already registered");
       throw error;
     });
-  await requestCrmSync(access.practiceId, db);
-}
-
-/** The patient's date of birth, or none (D-114). It stays here: neither SynkronosCRM nor Google gets it. */
-export async function updatePatientBirthDate(context: PracticeContext, input: { patientId: string; birthDate: string }, now = new Date()) {
-  assertCan(context, "appointments:manage");
-  const { user, access, db } = context;
-  const patient = isUuid(input.patientId) ? await db.patient.findFirst({ where: { id: input.patientId, anonymizedAt: null }, select: { id: true, birthDate: true } }) : null;
-  if (!patient) throw new AgendaError("patient_unavailable", "Patient not found");
-  const birthDate = await typedBirthDate(context, input.birthDate, now);
-  if (birthDate?.getTime() === patient.birthDate?.getTime()) return;
-  await db.$transaction(async (tx) => {
-    await tx.patient.update({ where: { id: patient.id }, data: { birthDate } });
-    await tx.auditEvent.create({
-      data: { practiceId: access.practiceId, actorType: "USER", actorUserId: user.id, action: "patient.updated", entityType: "Patient", entityId: patient.id, changedFields: ["birthDate"] },
-    });
-  });
+  await requestGoogleSync(access.practiceId, withEvents, db);
+  if (data.phone) await requestCrmSync(access.practiceId, db);
 }
 
 export type PatientListItem = {
@@ -282,6 +347,7 @@ export async function getPatientDetail(context: PracticeContext, patientId: stri
     insurance: patient.anonymizedAt ? null : (patient.insurance ?? DEFAULT_INSURANCE),
     notes: patient.notes,
     birthDate: birthDateFromDb(patient.birthDate),
+    profile: Object.fromEntries(PROFILE_FIELDS.map((field) => [field, patient[field]])) as PatientProfile,
     createdAt: patient.createdAt,
     anonymizedAt: patient.anonymizedAt,
     consent: consentStateOf(history[0]),

@@ -1,7 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
+import { inngest } from "@/lib/inngest/client";
+import { linkGoogle } from "../../../tests/helpers/google";
 import { contextAs, createAgendaFixture, type AgendaFixture } from "../../../tests/helpers/practice";
-import { createPatientQuick, getPatientDetail, listPatients, searchPatients, updatePatientBirthDate, updatePatientPhone } from "./patients";
+import { createPatientQuick, getPatientDetail, listPatients, searchPatients, updatePatient } from "./patients";
 
 // Patient search and quick registration in the booking form (D-22, D-45).
 
@@ -249,34 +251,34 @@ describe("getPatientDetail (PRD 4, rule 7)", () => {
   });
 });
 
-describe("updatePatientPhone", () => {
+describe("updatePatient: the phone", () => {
   it("changes the phone, audits only the field name and refuses what is wrong", async () => {
     const fixture = await createAgendaFixture("Consultório Celular");
     const secretary = await contextAs(fixture, "SECRETARY");
     const { patient, db } = fixture;
 
-    await updatePatientPhone(secretary, { patientId: patient.id, phone: "(85) 98888-7777" });
+    await updatePatient(secretary, { patientId: patient.id, phone: "(85) 98888-7777" });
     expect((await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).phone).toBe("+5585988887777");
     const event = await db.auditEvent.findFirstOrThrow({ where: { entityId: patient.id, action: "patient.updated" } });
     expect(event.changedFields).toEqual(["phone"]);
     expect(JSON.stringify(event)).not.toContain("88887777");
 
-    await expect(updatePatientPhone(secretary, { patientId: patient.id, phone: "123" })).rejects.toMatchObject({ code: "invalid_phone" });
+    await expect(updatePatient(secretary, { patientId: patient.id, phone: "123" })).rejects.toMatchObject({ code: "invalid_phone" });
     const other = await db.patient.create({ data: { practiceId: fixture.practiceId, name: "Outra", phone: "+5585977776666" } });
-    await expect(updatePatientPhone(secretary, { patientId: patient.id, phone: "85 97777-6666" })).rejects.toMatchObject({ code: "phone_taken" });
-    await expect(updatePatientPhone(secretary, { patientId: "not-a-uuid", phone: "85 96666-5555" })).rejects.toMatchObject({ code: "patient_unavailable" });
+    await expect(updatePatient(secretary, { patientId: patient.id, phone: "85 97777-6666" })).rejects.toMatchObject({ code: "phone_taken" });
+    await expect(updatePatient(secretary, { patientId: "not-a-uuid", phone: "85 96666-5555" })).rejects.toMatchObject({ code: "patient_unavailable" });
 
     await db.patient.update({ where: { id: other.id }, data: { anonymizedAt: new Date() } });
-    await expect(updatePatientPhone(secretary, { patientId: other.id, phone: "85 96666-5555" })).rejects.toMatchObject({ code: "patient_unavailable" });
+    await expect(updatePatient(secretary, { patientId: other.id, phone: "85 96666-5555" })).rejects.toMatchObject({ code: "patient_unavailable" });
   });
 
   it("is for who books, inside the practice", async () => {
     const fixture = await createAgendaFixture("Consultório Celular Papéis");
     const professional = await contextAs(fixture, "PROFESSIONAL");
-    await expect(updatePatientPhone(professional, { patientId: fixture.patient.id, phone: "85 96666-5555" })).rejects.toMatchObject({ code: "not_allowed" });
+    await expect(updatePatient(professional, { patientId: fixture.patient.id, phone: "85 96666-5555" })).rejects.toMatchObject({ code: "not_allowed" });
     const stranger = await createAgendaFixture("Outro Consultório Celular");
     const secretary = await contextAs(stranger, "SECRETARY");
-    await expect(updatePatientPhone(secretary, { patientId: fixture.patient.id, phone: "85 96666-5555" })).rejects.toMatchObject({ code: "patient_unavailable" });
+    await expect(updatePatient(secretary, { patientId: fixture.patient.id, phone: "85 96666-5555" })).rejects.toMatchObject({ code: "patient_unavailable" });
   });
 });
 
@@ -302,34 +304,138 @@ describe("date of birth (D-114)", () => {
     const fixture = await createAgendaFixture("Consultório Nascimento Ficha");
     const secretary = await contextAs(fixture, "SECRETARY");
     const { patient, db } = fixture;
-    await updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "29/02/2000" }, NOW);
+    await updatePatient(secretary, { patientId: patient.id, birthDate: "29/02/2000" }, NOW);
     expect(await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).toMatchObject({ birthdayKey: 229 });
     const event = await db.auditEvent.findFirstOrThrow({ where: { entityId: patient.id, action: "patient.updated" } });
     expect(event.changedFields).toEqual(["birthDate"]);
     expect(JSON.stringify(event)).not.toContain("2000");
 
     // The same date again changes nothing and leaves no event.
-    await updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "2000-02-29" }, NOW);
+    await updatePatient(secretary, { patientId: patient.id, birthDate: "2000-02-29" }, NOW);
     expect(await db.auditEvent.count({ where: { entityId: patient.id, action: "patient.updated" } })).toBe(1);
-    await updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "" }, NOW);
+    await updatePatient(secretary, { patientId: patient.id, birthDate: "" }, NOW);
     expect(await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).toMatchObject({ birthDate: null, birthdayKey: null });
 
-    await expect(updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "1850-01-01" }, NOW)).rejects.toMatchObject({ code: "invalid_birth_date" });
+    await expect(updatePatient(secretary, { patientId: patient.id, birthDate: "1850-01-01" }, NOW)).rejects.toMatchObject({ code: "invalid_birth_date" });
     await db.patient.update({ where: { id: patient.id }, data: { anonymizedAt: NOW } });
-    await expect(updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "1980-03-05" }, NOW)).rejects.toMatchObject({ code: "patient_unavailable" });
+    await expect(updatePatient(secretary, { patientId: patient.id, birthDate: "1980-03-05" }, NOW)).rejects.toMatchObject({ code: "patient_unavailable" });
   });
 
   it("is for who books, inside the practice", async () => {
     const fixture = await createAgendaFixture("Consultório Nascimento Papéis");
     const professional = await contextAs(fixture, "PROFESSIONAL");
-    await expect(updatePatientBirthDate(professional, { patientId: fixture.patient.id, birthDate: "1980-03-05" })).rejects.toMatchObject({ code: "not_allowed" });
+    await expect(updatePatient(professional, { patientId: fixture.patient.id, birthDate: "1980-03-05" })).rejects.toMatchObject({ code: "not_allowed" });
     const secretary = await contextAs(await createAgendaFixture("Outro Consultório Nascimento"), "SECRETARY");
-    await expect(updatePatientBirthDate(secretary, { patientId: fixture.patient.id, birthDate: "1980-03-05" })).rejects.toMatchObject({ code: "patient_unavailable" });
+    await expect(updatePatient(secretary, { patientId: fixture.patient.id, birthDate: "1980-03-05" })).rejects.toMatchObject({ code: "patient_unavailable" });
   });
 
   it("keeps the month and day right whoever writes them", async () => {
     const { db, patient } = await createAgendaFixture("Consultório Nascimento Trigger");
     await db.patient.update({ where: { id: patient.id }, data: { birthDate: new Date("1975-12-15T00:00:00Z"), birthdayKey: 1 } });
     expect((await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).birthdayKey).toBe(1215);
+  });
+});
+
+describe("the registration for the relationship with the patient (D-115)", () => {
+  const FULL = {
+    leadSource: "REFERRAL",
+    referredBy: "Bia Exemplo",
+    email: "Caio@Example.com",
+    cpf: "111.444.777-35",
+    occupation: "Professor",
+    postalCode: "60000-000",
+    addressStreet: "Rua Exemplo",
+    addressNumber: "77",
+    addressComplement: "Casa B",
+    addressDistrict: "Centro",
+    addressCity: "Fortaleza",
+    addressState: "CE",
+    guardianName: "Dora Exemplo",
+    guardianPhone: "(85) 3000-0001",
+    guardianRelationship: "Mãe",
+  };
+
+  it("enters with the new patient, checked, and shows on their page", async () => {
+    const fixture = await createAgendaFixture("Consultório Cadastro");
+    const secretary = await contextAs(fixture, "SECRETARY");
+    const option = await createPatientQuick(secretary, { name: "Caio Completo", phone: "85 98222-0001", notes: " Prefere manhã ", profile: FULL });
+    expect(option.leadSource).toBe("REFERRAL");
+    const detail = await getPatientDetail(secretary, option.id);
+    expect(detail).toMatchObject({
+      notes: "Prefere manhã",
+      profile: { ...FULL, email: "caio@example.com", cpf: "11144477735", postalCode: "60000000", guardianPhone: "+558530000001" },
+    });
+
+    await expect(createPatientQuick(secretary, { name: "Davi CPF", phone: "85 98222-0002", profile: { cpf: "111.444.777-00" } })).rejects.toMatchObject({ code: "invalid_cpf" });
+    await expect(createPatientQuick(secretary, { name: "Davi Longo", phone: "85 98222-0002", profile: { occupation: "x".repeat(81) } })).rejects.toMatchObject({ code: "invalid_text" });
+    expect(await fixture.db.patient.count({ where: { phone: "+5585982220002" } })).toBe(0);
+  });
+
+  it("says which field is wrong", async () => {
+    const fixture = await createAgendaFixture("Consultório Cadastro Erros");
+    const secretary = await contextAs(fixture, "SECRETARY");
+    const codes = { email: "invalid_email", cpf: "invalid_cpf", postalCode: "invalid_postal_code", addressState: "invalid_state", guardianPhone: "invalid_guardian_phone", leadSource: "invalid_lead_source" };
+    for (const [field, code] of Object.entries(codes)) {
+      await expect(updatePatient(secretary, { patientId: fixture.patient.id, profile: { [field]: "x" } }), field).rejects.toMatchObject({ code });
+    }
+    await expect(updatePatient(secretary, { patientId: fixture.patient.id, name: "  " })).rejects.toMatchObject({ code: "name_required" });
+    await expect(updatePatient(secretary, { patientId: fixture.patient.id, notes: "x".repeat(1001) })).rejects.toMatchObject({ code: "invalid_text" });
+  });
+
+  it("changes on the patient's page: only what changed, with the field names and no value in the audit", async () => {
+    const fixture = await createAgendaFixture("Consultório Cadastro Ficha");
+    const secretary = await contextAs(fixture, "SECRETARY");
+    const { db, patient } = fixture;
+    const save = { patientId: patient.id, name: "Maria Souza", phone: "(85) 99812-4455", insurance: "Unimed", birthDate: "1980-03-05", notes: "Prefere manhã", profile: FULL };
+    await updatePatient(secretary, save);
+    const event = await db.auditEvent.findFirstOrThrow({ where: { entityId: patient.id, action: "patient.updated" } });
+    expect([...event.changedFields].sort()).toEqual([...Object.keys(FULL), "insurance", "birthDate", "notes"].sort());
+    for (const value of ["11144477735", "Exemplo", "example.com", "1980"]) expect(JSON.stringify(event)).not.toContain(value);
+
+    // The same form again changes nothing; clearing a field and leaving the others does.
+    await updatePatient(secretary, save);
+    expect(await db.auditEvent.count({ where: { entityId: patient.id, action: "patient.updated" } })).toBe(1);
+    await updatePatient(secretary, { patientId: patient.id, profile: { cpf: "" } });
+    expect(await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).toMatchObject({ cpf: null, occupation: "Professor", insurance: "Unimed", notes: "Prefere manhã" });
+  });
+
+  it("takes a new name to Google, on the open appointments that are there, and an empty insurance back to Particular", async () => {
+    const send = vi.spyOn(inngest, "send").mockResolvedValue({ ids: [] });
+    const fixture = await createAgendaFixture("Consultório Cadastro Nome");
+    const secretary = await contextAs(fixture, "SECRETARY");
+    const { db, practiceId, patient } = fixture;
+    await linkGoogle(practiceId, fixture.professionals.ana.id);
+    const book = (startsAt: string, status: "SCHEDULED" | "COMPLETED", googleEventId: string | null) =>
+      db.appointment.create({
+        data: {
+          practiceId,
+          locationId: fixture.locations.aldeota.id,
+          professionalId: fixture.professionals.ana.id,
+          patientId: patient.id,
+          appointmentTypeId: fixture.types.consultation.id,
+          startsAt: new Date(startsAt),
+          endsAt: new Date(new Date(startsAt).getTime() + 30 * 60_000),
+          durationMinutes: 30,
+          priceCents: 45000,
+          status,
+          googleEventId,
+        },
+      });
+    const open = await book("2027-03-10T12:00:00Z", "SCHEDULED", "evento-aberto");
+    await book("2026-03-10T12:00:00Z", "COMPLETED", "evento-passado");
+    await book("2027-03-11T12:00:00Z", "SCHEDULED", null);
+    await updatePatient(secretary, { patientId: patient.id, name: " Mariana   Souza ", insurance: "" });
+    expect(await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).toMatchObject({ name: "Mariana Souza", searchName: "mariana souza", insurance: "Particular" });
+    const marked = await db.appointment.findMany({ where: { googleSyncRequestedAt: { not: null } }, select: { id: true } });
+    expect(marked.map((row) => row.id)).toEqual([open.id]);
+    send.mockRestore();
+  });
+
+  it("is for who books, inside the practice", async () => {
+    const fixture = await createAgendaFixture("Consultório Cadastro Papéis");
+    const professional = await contextAs(fixture, "PROFESSIONAL");
+    await expect(updatePatient(professional, { patientId: fixture.patient.id, profile: FULL })).rejects.toMatchObject({ code: "not_allowed" });
+    const stranger = await contextAs(await createAgendaFixture("Outro Consultório Cadastro"), "SECRETARY");
+    await expect(updatePatient(stranger, { patientId: fixture.patient.id, profile: FULL })).rejects.toMatchObject({ code: "patient_unavailable" });
   });
 });

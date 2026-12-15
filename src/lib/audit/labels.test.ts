@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PROFILE_FIELDS } from "@/lib/patients/profile";
 import { AUDIT_ACTION_LABELS, AUDIT_AREA_PREFIXES, auditActionLabel, auditFieldsLabel } from "./labels";
 
 // Every action the code writes has a label and an area, or the screen would say
@@ -43,5 +44,6 @@ describe("audit labels", () => {
   it("translates field names and joins the repeated ones", () => {
     expect(auditFieldsLabel(["startsAt", "endsAt", "reason"])).toBe("início, fim, motivo");
     expect(auditFieldsLabel(["startsOn", "startTime", "campoNovo"])).toBe("início, campoNovo");
+    expect(auditFieldsLabel(PROFILE_FIELDS)).toBe("como nos conheceu, quem indicou, e-mail, CPF, profissão, endereço, responsável");
   });
 });

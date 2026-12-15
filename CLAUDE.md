@@ -94,6 +94,8 @@ Login da demo: os e-mails do seed com a senha `DEMO_PASSWORD` de `prisma/seed-de
 - Importação em `src/lib/imports`: `readSheet` lê e valida o arquivo, `importPatients` deduplica pelo celular normalizado, `importAgenda` cria cada linha por `importAppointment` (régua desligada, origem `IMPORT`). Linha com problema vai para o relatório (`ImportReport`), que não é guardado. Modelos em `public/modelos`; mudou coluna, mude `templates.ts` e o modelo juntos (o teste confere).
 - Exportação e exclusão do titular só por `exportPatientData` e `erasePatient` (`src/lib/patients/data-requests.ts`). Paciente nunca é apagado; anonimizado tem `anonymizedAt` e some das buscas. Campo novo com dado pessoal ou texto livre ligado ao paciente precisa entrar na exclusão e na exportação.
 - Data de nascimento por `src/lib/patients/birth-date.ts`, só a data, sem fuso. `Patient.birthdayKey` (mês e dia) é mantido por trigger do banco; não grave nele (D-114).
+- Cadastro do paciente só por `createPatientQuick` e `updatePatient` (`src/lib/patients/patients.ts`), que recebe só o que mudou. Os campos opcionais de relacionamento (`PROFILE_FIELDS`) são lidos e conferidos por `src/lib/patients/profile.ts`, puro, o mesmo para telas e planilha: campo novo entra lá, e daí vai sozinho à exclusão; ponha também na exportação, em `PROFILE_COLUMNS`, no modelo, na auditoria (`labels.ts`) e em `src/components/patient-profile-fields.tsx`. Nada disso vai ao Google, à Synkronos nem às mensagens (D-115).
+- Origem: a do agendamento, ou a do cadastro quando ele não diz; em Pacientes novos, a do cadastro vem primeiro (D-115). Rótulos e ordem em `LEAD_SOURCE_LABELS`.
 
 ## Régua de WhatsApp (D-51 a D-56)
 

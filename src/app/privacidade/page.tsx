@@ -37,7 +37,8 @@ export default function PrivacyPage() {
       <Section title="Que dados são tratados">
         <ul className="list-disc space-y-1 pl-5">
           <li>Da equipe: nome, e-mail, senha guardada com hash forte, verificação em duas etapas e as ações registradas na trilha de auditoria.</li>
-          <li>Dos pacientes: nome, celular, convênio, data de nascimento (opcional), observações, agendamentos e o registro do consentimento de contato. A existência de um atendimento já é dado sensível pela LGPD.</li>
+          <li>Dos pacientes: nome, celular, convênio, observações, agendamentos e o registro do consentimento de contato. A existência de um atendimento já é dado sensível pela LGPD.</li>
+          <li>Dos pacientes, só quando o consultório informa: data de nascimento, e-mail, CPF, profissão, endereço e como conheceu o consultório. Também podem constar o nome de quem indicou e o nome, o telefone e o parentesco do responsável ou contato de emergência.</li>
         </ul>
       </Section>
 

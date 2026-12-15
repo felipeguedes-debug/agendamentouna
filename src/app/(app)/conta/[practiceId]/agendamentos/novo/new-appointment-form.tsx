@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import type { AppointmentCategory, AppointmentStatus } from "@/generated/prisma/enums";
 import { NativeSelect } from "@/components/native-select";
+import { LeadSourceFields } from "@/components/patient-profile-fields";
 import { useSubmitKeepingValues } from "@/components/use-submit-keeping-values";
 import { isCanceled } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -20,6 +21,7 @@ import { daySlots } from "@/lib/agenda/slots";
 import { firstName } from "@/lib/google/rules";
 import { EARLIEST_BIRTH_DATE } from "@/lib/patients/birth-date";
 import type { PatientOption } from "@/lib/patients/patients";
+import { profileForm } from "@/lib/patients/profile";
 import { cn } from "@/lib/utils";
 import {
   createAppointmentAction,
@@ -88,6 +90,7 @@ export function NewAppointmentForm({
   const [duration, setDuration] = useState("");
   const [price, setPrice] = useState("");
   const [insurance, setInsurance] = useState(defaults.patient?.insurance ?? "Particular");
+  const [leadSource, setLeadSource] = useState<string>(defaults.patient?.leadSource ?? "");
   const [preview, setPreview] = useState<DayPreview>(null);
   const [, startPreview] = useTransition();
 
@@ -123,7 +126,10 @@ export function NewAppointmentForm({
 
   function choosePatient(option: PatientOption | null) {
     setPatient(option);
-    if (option) setInsurance(option.insurance);
+    if (!option) return;
+    setInsurance(option.insurance);
+    // How they got to know the practice, from the registration (D-115).
+    setLeadSource(option.leadSource ?? "");
   }
 
   return (
@@ -241,7 +247,7 @@ export function NewAppointmentForm({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="lead-source">Origem do lead</Label>
-                <NativeSelect id="lead-source" name="leadSource" defaultValue="">
+                <NativeSelect id="lead-source" name="leadSource" value={leadSource} onChange={(event) => setLeadSource(event.target.value)}>
                   <option value="">Não informada</option>
                   {Object.entries(LEAD_SOURCE_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>
@@ -397,7 +403,11 @@ function PatientPicker({
   );
 }
 
-/** Quick registration inline (D-22): name, phone, insurance, the date of birth (D-114) and the contact consent, when collected (D-47). */
+/**
+ * Quick registration inline (D-22): name, phone, insurance, the date of birth (D-114), how
+ * they got to know the practice (D-115) and the contact consent, when collected (D-47). The
+ * rest of the registration is on the patient's page.
+ */
 function QuickPatientForm({
   practiceId,
   term,
@@ -414,6 +424,7 @@ function QuickPatientForm({
   const [phone, setPhone] = useState(typedPhone ? term.trim() : "");
   const [insurance, setInsurance] = useState("Particular");
   const [birthDate, setBirthDate] = useState("");
+  const [profile, setProfile] = useState(() => profileForm());
   const [consents, setConsents] = useState(false);
   const [channel, setChannel] = useState<ManualConsentChannel>("WHATSAPP");
   const [error, setError] = useState<string>();
@@ -422,7 +433,7 @@ function QuickPatientForm({
 
   function submit() {
     startTransition(async () => {
-      const result = await createPatientAction(practiceId, { name, phone, insurance, birthDate, consentChannel: consents ? channel : null });
+      const result = await createPatientAction(practiceId, { name, phone, insurance, birthDate, profile, consentChannel: consents ? channel : null });
       if (result.patient) onCreated(result.patient);
       setError(result.error);
       setExisting(result.existing);
@@ -438,7 +449,7 @@ function QuickPatientForm({
             <button
               type="button"
               className="font-semibold underline"
-              onClick={() => onCreated({ id: existing.id, name: existing.name, phone, insurance, lastVisitAt: null, acceptsWhatsapp: false })}
+              onClick={() => onCreated({ id: existing.id, name: existing.name, phone, insurance, leadSource: null, lastVisitAt: null, acceptsWhatsapp: false })}
             >
               Usar {existing.name}
             </button>
@@ -461,6 +472,7 @@ function QuickPatientForm({
         <Label htmlFor="new-patient-birth-date">Nascimento (opcional)</Label>
         <Input id="new-patient-birth-date" type="date" min={EARLIEST_BIRTH_DATE} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
       </div>
+      <LeadSourceFields idPrefix="new-patient" values={profile} onChange={(changes) => setProfile((current) => ({ ...current, ...changes }))} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-3">
         <label className="inline-flex items-center gap-2 text-sm text-[#3A4542]">
           <input type="checkbox" checked={consents} onChange={(event) => setConsents(event.target.checked)} className="size-4 accent-primary" />

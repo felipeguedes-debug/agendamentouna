@@ -18,6 +18,7 @@ import { requestCrmSync } from "@/lib/crm/queue";
 import { markForGoogleSync, requestGoogleSync } from "@/lib/google/queue";
 import { birthDateFromDb } from "./birth-date";
 import { formatPhone } from "./phone";
+import { formatCpf, formatPostalCode, PROFILE_FIELDS, type PatientProfile } from "./profile";
 
 /**
  * Requests of the data subject (PRD 7 LGPD; D-28, D-49), handled by the manager.
@@ -28,8 +29,8 @@ import { formatPhone } from "./phone";
  *   and Google. Names of staff who changed a status stay out: they are the
  *   staff's data, not the patient's.
  * - Erasure: pseudonymization. The patient becomes "Paciente excluído" without
- *   phone, insurance, notes or date of birth; the appointments stay for the indicators, without
- *   the free texts that may carry personal data; consent rows and the audit trail
+ *   phone, insurance, notes, date of birth or anything of the registration (D-115); the
+ *   appointments stay for the indicators, without the free texts that may carry personal data; consent rows and the audit trail
  *   stay as they are, since they hold ids and field names only. The patient's
  *   events in Google are marked for export, which writes them without the first
  *   name (D-62). In SynkronosCRM the export takes back what the agenda wrote, notes
@@ -48,6 +49,7 @@ const ERASED_FIELDS = [
   "notes",
   // With it goes birthdayKey, kept by the database from it (D-114).
   "birthDate",
+  ...PROFILE_FIELDS,
   "appointments.insurance",
   "appointments.internalNote",
   "statusChanges.reason",
@@ -64,6 +66,8 @@ const ERASED_FIELDS = [
 function assertCanHandle({ access }: PracticeContext) {
   if (!can(access.role, "patients:data-requests")) throw new AgendaError("not_allowed", "Only the manager handles data requests");
 }
+
+const NO_PROFILE = Object.fromEntries(PROFILE_FIELDS.map((field) => [field, null])) as { [Field in keyof PatientProfile]: null };
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
@@ -101,6 +105,21 @@ export async function exportPatientData(context: PracticeContext, patientId: str
       convenio: patient.insurance,
       dataNascimento: birthDateFromDb(patient.birthDate),
       observacoes: patient.notes,
+      comoNosConheceu: patient.leadSource ? LEAD_SOURCE_LABELS[patient.leadSource] : null,
+      quemIndicou: patient.referredBy,
+      email: patient.email,
+      cpf: formatCpf(patient.cpf) || null,
+      profissao: patient.occupation,
+      endereco: {
+        cep: formatPostalCode(patient.postalCode) || null,
+        rua: patient.addressStreet,
+        numero: patient.addressNumber,
+        complemento: patient.addressComplement,
+        bairro: patient.addressDistrict,
+        cidade: patient.addressCity,
+        uf: patient.addressState,
+      },
+      responsavel: { nome: patient.guardianName, telefone: formatPhone(patient.guardianPhone) || null, parentesco: patient.guardianRelationship },
       contatoNaSynkronos: patient.crmContactId,
       cadastradoEm: patient.createdAt.toISOString(),
       excluidoEm: iso(patient.anonymizedAt),
@@ -176,6 +195,7 @@ export async function erasePatient(context: PracticeContext, input: { patientId:
     const { count } = await tx.patient.updateMany({
       where: { id: patient.id, anonymizedAt: null },
       data: {
+        ...NO_PROFILE,
         name: ERASED_PATIENT_NAME,
         phone: null,
         insurance: null,

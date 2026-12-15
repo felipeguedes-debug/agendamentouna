@@ -60,8 +60,8 @@ async function rowsOf(context: PracticeContext, report: ExportableReport, params
       return {
         period: month,
         rows: [
-          ["Primeiro agendamento", "Paciente", "Celular", "Origem", "Convênio", "Profissional", "Status"],
-          ...newPatients.map((row) => [date(row.firstDate), row.name, row.phone, row.leadSource, row.insurance, row.professionalName, STATUS_LABELS[row.status]]),
+          ["Primeiro agendamento", "Paciente", "Celular", "Origem", "Quem indicou", "Convênio", "Profissional", "Status"],
+          ...newPatients.map((row) => [date(row.firstDate), row.name, row.phone, row.leadSource, row.referredBy ?? "", row.insurance, row.professionalName, STATUS_LABELS[row.status]]),
         ],
       };
     }

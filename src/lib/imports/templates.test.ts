@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { LEAD_SOURCE_LABELS } from "@/lib/domain/labels";
 import { parseBirthDate } from "@/lib/patients/birth-date";
+import { PROFILE_FIELDS } from "@/lib/patients/profile";
 import { decodeCsv, parseCsv } from "./csv";
 import {
   AGENDA_COLUMNS,
@@ -13,6 +15,7 @@ import {
   parseTime,
   parseYesNo,
   PATIENT_COLUMNS,
+  PROFILE_COLUMNS,
 } from "./templates";
 
 // Columns of the two spreadsheet templates and how their cells are read (D-18, D-48).
@@ -45,6 +48,20 @@ describe("templates in public/modelos", () => {
   it("start with a byte order mark, so Excel opens the accents right", () => {
     for (const name of ["pacientes.csv", "agenda.csv"]) {
       expect([...readFileSync(path.join(process.cwd(), "public", "modelos", name)).subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    }
+  });
+});
+
+describe("PROFILE_COLUMNS", () => {
+  it("gives every field of the registration a column of the template (D-115)", () => {
+    const keys = PATIENT_COLUMNS.map((column) => column.key);
+    expect(PROFILE_FIELDS.filter((field) => !keys.includes(PROFILE_COLUMNS[field]))).toEqual([]);
+  });
+
+  it("has no name that could mean two columns", () => {
+    for (const columns of [PATIENT_COLUMNS, AGENDA_COLUMNS]) {
+      const names = columns.flatMap((column) => [column.key, ...column.aliases]);
+      expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
     }
   });
 });
@@ -106,8 +123,11 @@ describe("cell readers", () => {
 
   it("reads the lead source by its label", () => {
     expect(parseLeadSource("")).toBeNull();
+    for (const [source, label] of Object.entries(LEAD_SOURCE_LABELS)) expect(parseLeadSource(label)).toBe(source);
+    // What the templates said before D-115.
     expect(parseLeadSource("Indicação")).toBe("REFERRAL");
     expect(parseLeadSource("instagram")).toBe("INSTAGRAM");
+    expect(parseLeadSource("passou  em frente")).toBe("WALK_IN");
     expect(parseLeadSource("panfleto")).toBe("invalid");
   });
 

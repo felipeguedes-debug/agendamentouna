@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PracticeContext } from "@/lib/auth/access";
 import { prisma } from "@/lib/db";
@@ -87,6 +88,59 @@ describe("importPatients", () => {
       { birthDate: new Date("1980-03-05T00:00:00Z"), birthdayKey: 305 },
       { birthDate: null, birthdayKey: null },
     ]);
+  });
+
+  it("reads the registration's optional columns, undoing what a spreadsheet does to numbers (D-115)", async () => {
+    const report = await importPatients(
+      manager,
+      csv([
+        "Nome;Telefone;Origem;Indicado por;E-mail;CPF;Profissão;CEP;Endereço;Número;Bairro;Cidade;Estado;Responsável;Telefone do responsável;Parentesco",
+        "Lia Cadastro;85970006001;Indicação;Bia Exemplo;LIA@example.com;111.444.777-35;Professora;1310100;Rua Exemplo;77;Centro;Fortaleza;ce;Davi Exemplo;85 3000-0001;Pai",
+        "Téo Sem Nada;85970006002;;;;;;;;;;;;;;",
+        "Uma Torta;85970006003;TV;;uma.example.com;123;;12;;;;;Ceará;;99;",
+      ]),
+    );
+    expect(report).toMatchObject({ created: 2, existing: 0 });
+    expect(report.errors.map((error) => [error.line, error.messages])).toEqual([
+      [
+        4,
+        [
+          "Origem inválida: TV. Use Instagram, Google, Site, Indicação de paciente, Indicação de médico, Convênio, Passou em frente ou Outro.",
+          "E-mail inválido: uma.example.com.",
+          "CPF inválido: 123.",
+          "CEP inválido: 12. Use os 8 números.",
+          "UF inválida: Ceará. Use a sigla, como CE.",
+          "Telefone do responsável inválido: 99. Informe o DDD e o número.",
+        ],
+      ],
+    ]);
+    expect(await fixture.db.patient.findFirstOrThrow({ where: { phone: "+5585970006001" } })).toMatchObject({
+      leadSource: "REFERRAL",
+      referredBy: "Bia Exemplo",
+      email: "lia@example.com",
+      cpf: "11144477735",
+      occupation: "Professora",
+      postalCode: "01310100",
+      addressStreet: "Rua Exemplo",
+      addressNumber: "77",
+      addressComplement: null,
+      addressDistrict: "Centro",
+      addressCity: "Fortaleza",
+      addressState: "CE",
+      guardianName: "Davi Exemplo",
+      guardianPhone: "+558530000001",
+      guardianRelationship: "Pai",
+    });
+    expect(await fixture.db.patient.findFirstOrThrow({ where: { phone: "+5585970006002" } })).toMatchObject({ leadSource: null, email: null, cpf: null, addressCity: null, guardianPhone: null });
+  });
+
+  it("takes the template as it is, and never changes who is already registered", async () => {
+    const template = new Uint8Array(readFileSync("public/modelos/pacientes.csv"));
+    const practice = await createAgendaFixture("Consultório Importa Modelo");
+    const context = await contextAs(practice, "PRACTICE_MANAGER");
+    await practice.db.patient.create({ data: { practiceId: practice.practiceId, name: "João Já Cadastrado", phone: "+5585900000002" } });
+    expect(await importPatients(context, template)).toMatchObject({ totalRows: 3, created: 2, existing: 1, errors: [] });
+    expect(await practice.db.patient.findFirstOrThrow({ where: { phone: "+5585900000002" } })).toMatchObject({ name: "João Já Cadastrado", email: null, leadSource: null });
   });
 
   it("is safe to run twice: the second run only finds existing patients", async () => {

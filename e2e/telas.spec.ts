@@ -166,6 +166,52 @@ test("the secretary adds a patient and goes straight to booking", async ({ page 
   await expect(again.getByRole("link", { name: "Abrir Renata Cadastro E2E" })).toBeVisible();
 });
 
+test("the secretary completes the registration on the patient's page, and the booking starts from its source (D-115)", async ({ page }) => {
+  const practicePath = await signIn(page, SECRETARY_EMAIL);
+  await page.goto(`${practicePath}/pacientes?novo=1`);
+  const adding = page.getByRole("dialog");
+  await adding.getByLabel("Nome completo").fill("Sílvia Completa E2E");
+  await adding.getByLabel("Celular").fill("(85) 99777-0091");
+  await expect(adding.getByLabel("Quem indicou")).toHaveCount(0);
+  await adding.getByLabel("Como nos conheceu").selectOption({ label: "Indicação de paciente" });
+  await adding.getByLabel("Quem indicou").fill("Renata Exemplo");
+  await adding.getByText(/^Mais dados/).click();
+  await adding.getByLabel("E-mail").fill("silvia@example.com");
+  await adding.getByRole("button", { name: "Salvar", exact: true }).click();
+
+  const registration = shown(page.getByTestId("registration"));
+  await expect(registration).toContainText("Indicação de paciente · Renata Exemplo");
+  await expect(registration).toContainText("silvia@example.com");
+  await expect(registration).toContainText("CPFNão informado");
+
+  // What is wrong is said, and what was typed stays.
+  await page.getByRole("link", { name: "Editar cadastro" }).click();
+  const editing = page.getByRole("dialog");
+  await editing.getByLabel("CPF").fill("111.444.777-00");
+  await editing.getByLabel("CEP").fill("60000-000");
+  await editing.getByLabel("Rua").fill("Rua Exemplo");
+  await editing.getByLabel("Número").fill("77");
+  await editing.getByLabel("Cidade").fill("Fortaleza");
+  await editing.getByLabel("UF").selectOption("CE");
+  await editing.getByLabel("Nome do responsável").fill("Otávio Exemplo");
+  await editing.getByLabel("Observações").fill("Prefere manhã");
+  await editing.getByRole("button", { name: "Salvar" }).click();
+  await expect(editing.getByText(/Confira o CPF/)).toBeVisible();
+  await expect(editing.getByLabel("Rua")).toHaveValue("Rua Exemplo");
+  await editing.getByLabel("CPF").fill("111.444.777-35");
+  await editing.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(registration).toContainText("111.444.777-35");
+  await expect(registration).toContainText("Rua Exemplo, 77 · Fortaleza/CE · CEP 60000-000");
+  await expect(registration).toContainText("Otávio Exemplo");
+  await expect(shown(page.getByText("Prefere manhã"))).toBeVisible();
+
+  const patientId = new URL(page.url()).pathname.split("/").at(-1);
+  await page.goto(`${practicePath}/agendamentos/novo?paciente=${patientId}`);
+  await shown(page.getByText(/^Mais detalhes/)).click();
+  await expect(shown(page.getByLabel("Origem do lead"))).toHaveValue("REFERRAL");
+});
+
 test("the manager keeps locations, working hours and days off, and the audit trail shows it", async ({ page }) => {
   const practicePath = await signIn(page, MANAGER_EMAIL);
   await page.goto(`${practicePath}/unidades`);

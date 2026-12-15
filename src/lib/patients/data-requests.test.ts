@@ -30,9 +30,28 @@ afterAll(async () => {
 });
 
 /** A patient with a completed and a canceled appointment, consent, history reasons and a dispatch. */
+/** The registration for the relationship with the patient (D-115). */
+const PROFILE = {
+  leadSource: "REFERRAL",
+  referredBy: "Bia Exemplo",
+  email: "titular@example.com",
+  cpf: "11144477735",
+  occupation: "Professora",
+  postalCode: "60000000",
+  addressStreet: "Rua Exemplo",
+  addressNumber: "77",
+  addressComplement: "Ap. 101",
+  addressDistrict: "Centro",
+  addressCity: "Fortaleza",
+  addressState: "CE",
+  guardianName: "Davi Exemplo",
+  guardianPhone: "+5585900000009",
+  guardianRelationship: "Pai",
+} as const;
+
 async function patientWithHistory(name: string, phone: string) {
   const { db, practiceId } = fixture;
-  const patient = await db.patient.create({ data: { practiceId, name, phone, insurance: "Unimed", notes: "Prefere manhã", birthDate: new Date("1980-03-05T00:00:00Z") } });
+  const patient = await db.patient.create({ data: { ...PROFILE, practiceId, name, phone, insurance: "Unimed", notes: "Prefere manhã", birthDate: new Date("1980-03-05T00:00:00Z") } });
   const book = (startsAt: string, status: "COMPLETED" | "CANCELED_BY_PATIENT", professionalId: string) =>
     db.appointment.create({
       data: {
@@ -97,6 +116,15 @@ describe("exportPatientData", () => {
       paciente: { id: patient.id, nome: "Helena Exporta", celular: "(85) 98111-0001", convenio: "Unimed", dataNascimento: "1980-03-05", observacoes: "Prefere manhã", excluidoEm: null },
       consentimentos: [{ situacao: "Aceita", canal: "Presencial", registradoEm: "2026-03-01T12:00:00.000Z" }],
     });
+    expect(data.paciente).toMatchObject({
+      comoNosConheceu: "Indicação de paciente",
+      quemIndicou: "Bia Exemplo",
+      email: "titular@example.com",
+      cpf: "111.444.777-35",
+      profissao: "Professora",
+      endereco: { cep: "60000-000", rua: "Rua Exemplo", numero: "77", complemento: "Ap. 101", bairro: "Centro", cidade: "Fortaleza", uf: "CE" },
+      responsavel: { nome: "Davi Exemplo", telefone: "(85) 90000-0009", parentesco: "Pai" },
+    });
     expect(data.agendamentos.map((row) => row.status)).toEqual(["Cancelado pelo paciente", "Atendido"]);
     const visit = data.agendamentos.find((row) => row.id === completed.id)!;
     expect(visit).toMatchObject({
@@ -146,6 +174,7 @@ describe("erasePatient (D-28)", () => {
     const stored = await fixture.db.patient.findUniqueOrThrow({ where: { id: patient.id } });
     expect(stored).toMatchObject({ name: "Paciente excluído", phone: null, insurance: null, notes: null, birthDate: null, birthdayKey: null, searchName: "paciente excluido" });
     expect(stored.anonymizedAt).toBeInstanceOf(Date);
+    expect(Object.keys(PROFILE).filter((field) => stored[field as keyof typeof PROFILE] !== null)).toEqual([]);
 
     const appointments = await fixture.db.appointment.findMany({ where: { patientId: patient.id }, orderBy: { startsAt: "asc" } });
     expect(appointments.map((row) => [row.id, row.status, row.priceCents, row.insurance, row.internalNote])).toEqual([
@@ -171,6 +200,7 @@ describe("erasePatient (D-28)", () => {
         "insurance",
         "notes",
         "birthDate",
+        ...Object.keys(PROFILE),
         "appointments.insurance",
         "appointments.internalNote",
         "statusChanges.reason",

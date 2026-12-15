@@ -203,7 +203,7 @@ export async function importAgenda(context: PracticeContext, bytes: Uint8Array, 
   const newPatients = new Map<string, NewPatient>();
   for (const item of valid) {
     if (!newPatients.has(item.phone) && item.patientName) {
-      newPatients.set(item.phone, { name: item.patientName, phone: item.phone, insurance: item.insurance, notes: null, birthDate: null, consent: null });
+      newPatients.set(item.phone, { name: item.patientName, phone: item.phone, insurance: item.insurance, notes: null, birthDate: null, consent: null, profile: {} });
     }
   }
   const ids = await registeredPhones(context, [...new Set(valid.map((item) => item.phone))]);

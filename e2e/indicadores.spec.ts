@@ -78,8 +78,9 @@ test("the secretary has the patients' reports, with the birthday she records, an
   // 1992 is a leap year, so any day of today exists in it.
   await page.goto(`${practicePath}/pacientes`);
   await page.getByRole("link", { name: PWA_PAST_PATIENT.name }).click();
-  await page.getByLabel("Data de nascimento (opcional)").fill(`1992-${fortalezaDay(0).slice(5)}`);
-  await page.getByRole("button", { name: "Salvar data" }).click();
+  await page.getByRole("link", { name: "Editar cadastro" }).click();
+  await page.getByRole("dialog").getByLabel("Data de nascimento").fill(`1992-${fortalezaDay(0).slice(5)}`);
+  await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(/nascimento \d{2}\/\d{2}\/1992/)).toBeVisible();
 
   await page.goto(`${practicePath}/relatorios/aniversariantes?quando=hoje`);

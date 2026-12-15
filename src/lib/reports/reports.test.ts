@@ -13,7 +13,7 @@ const NOW = new Date("2026-12-15T15:00:00Z");
 const MONTH = "2026-12";
 
 let phone = 0;
-async function patient(fixture: AgendaFixture, name: string, data: { birthDate?: string; insurance?: string; anonymizedAt?: Date } = {}) {
+async function patient(fixture: AgendaFixture, name: string, data: { birthDate?: string; insurance?: string; anonymizedAt?: Date; leadSource?: LeadSource; referredBy?: string } = {}) {
   phone += 1;
   return fixture.db.patient.create({
     data: { practiceId: fixture.practiceId, name, phone: `+55859770${String(phone).padStart(5, "0")}`, ...data, birthDate: data.birthDate ? new Date(`${data.birthDate}T00:00:00Z`) : null },
@@ -135,12 +135,33 @@ describe("patients", () => {
     const report = await loadPatientsReport(secretary, MONTH);
     expect(report).toMatchObject({ registered: 4, active: 2, newCount: 1 });
     expect(report.newPatients).toEqual([
-      expect.objectContaining({ id: nina.id, name: "Nina Nova", firstDate: "2026-12-05", leadSource: "Indicação", insurance: "Unimed", professionalName: "Dra. Ana Teste", status: "COMPLETED" }),
+      expect.objectContaining({ id: nina.id, name: "Nina Nova", firstDate: "2026-12-05", leadSource: "Indicação de paciente", referredBy: null, insurance: "Unimed", professionalName: "Dra. Ana Teste", status: "COMPLETED" }),
     ]);
-    expect(report.byLeadSource).toEqual([{ key: "REFERRAL", label: "Indicação", count: 1 }]);
+    expect(report.byLeadSource).toEqual([{ key: "REFERRAL", label: "Indicação de paciente", count: 1 }]);
     expect(report.byInsurance).toEqual([{ key: "unimed", label: "Unimed", count: 1 }]);
 
     await expect(loadPatientsReport(await contextAs(fixture, "PROFESSIONAL", { professionalId: fixture.professionals.ana.id }), MONTH)).rejects.toMatchObject({ code: "not_allowed" });
+  });
+});
+
+describe("how the patient got to know the practice (D-115)", () => {
+  it("comes from the registration before the appointment in Pacientes, and fills what the appointment does not say in Faturamento", async () => {
+    const fixture = await createAgendaFixture("Consultório Origem do Cadastro");
+    const manager = await contextAs(fixture, "PRACTICE_MANAGER");
+    const iva = await patient(fixture, "Iva Indicada", { leadSource: "DOCTOR_REFERRAL", referredBy: "Dr. Exemplo" });
+    await visit(fixture, iva.id, "2026-12-02T09:00", "COMPLETED", { leadSource: "INSTAGRAM", priceCents: 10000 });
+    await visit(fixture, iva.id, "2026-12-09T09:00", "COMPLETED", { priceCents: 20000 });
+
+    const report = await loadPatientsReport(manager, MONTH);
+    expect(report.newPatients).toEqual([expect.objectContaining({ name: "Iva Indicada", leadSource: "Indicação de médico", referredBy: "Dr. Exemplo" })]);
+    expect(report.byLeadSource).toEqual([{ key: "DOCTOR_REFERRAL", label: "Indicação de médico", count: 1 }]);
+    expect((await loadBilling(manager, MONTH, NOW)).byLeadSource.map((row) => [row.label, row.realizedCents])).toEqual([
+      ["Indicação de médico", 20000],
+      ["Instagram", 10000],
+    ]);
+    const [header, row] = (await exportReport(manager, "pacientes", { mes: MONTH }, NOW)).csv.replace("\ufeff", "").split("\r\n");
+    expect(header).toBe("Primeiro agendamento;Paciente;Celular;Origem;Quem indicou;Convênio;Profissional;Status");
+    expect(row).toContain(";Indicação de médico;Dr. Exemplo;Particular;");
   });
 });
 

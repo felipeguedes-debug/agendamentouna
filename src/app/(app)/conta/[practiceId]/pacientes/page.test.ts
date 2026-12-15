@@ -36,9 +36,9 @@ const listParams = (searchParams: Record<string, string> = {}) => ({
   searchParams: Promise.resolve(searchParams),
 });
 
-const patientParams = (patientId: string) => ({
+const patientParams = (patientId: string, searchParams: Record<string, string> = {}) => ({
   params: Promise.resolve({ practiceId: fixture.practiceId, patientId }),
-  searchParams: Promise.resolve({}),
+  searchParams: Promise.resolve(searchParams),
 });
 
 describe("patients screen", () => {
@@ -63,6 +63,12 @@ describe("patient screen", () => {
     expect(await interruption(PatientPage(patientParams(fixture.patient.id)))).toBe("rendered");
     expect(await interruption(PatientPage(patientParams(other.patient.id)))).toBe("not-found");
     expect(await interruption(PatientPage(patientParams("qualquer")))).toBe("not-found");
+  });
+
+  it("opens the registration to edit, with the same 404 for another practice's patient (D-115)", async () => {
+    await signInAs("SECRETARY");
+    expect(await interruption(PatientPage(patientParams(fixture.patient.id, { editar: "1" })))).toBe("rendered");
+    expect(await interruption(PatientPage(patientParams(other.patient.id, { editar: "1" })))).toBe("not-found");
   });
 
   it("opens an anonymized patient, whose appointments stay", async () => {
