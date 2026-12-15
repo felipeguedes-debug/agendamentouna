@@ -303,6 +303,9 @@ async function main() {
     const pwaUser = await prisma.user.findUniqueOrThrow({ where: { email: PWA_PROFESSIONAL_EMAIL } });
     await pwaDb.professional.update({ where: { id: pwaProfessional.id }, data: { userId: pwaUser.id } });
     await offerAllTypesEverywhere(prisma);
+    // Primeiros passos (D-112): these people have used the agenda before, so the list starts
+    // closed. The first admin of primeira-conta.spec.ts is new and sees it.
+    await prisma.$executeRaw`INSERT INTO "FirstStepsDismissal" ("id", "practiceId", "userId") SELECT gen_random_uuid(), p."id", u."id" FROM "Practice" p CROSS JOIN "User" u ON CONFLICT DO NOTHING`;
   } finally {
     await prisma.$disconnect();
   }

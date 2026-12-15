@@ -7,6 +7,7 @@ import { requirePracticeAccess } from "@/lib/auth/guard";
 import { can } from "@/lib/auth/permissions";
 import { ROLE_LABELS } from "@/lib/domain/labels";
 import { mainSections, practicePath, settingsGroups, visibleSections } from "../../sections";
+import { OpenFirstStepsItem } from "../_primeiros-passos/first-steps-dialog";
 
 export const metadata: Metadata = { title: "Mais" };
 
@@ -66,6 +67,7 @@ export default async function MorePage({ params }: PageProps<"/conta/[practiceId
       <Group title="Sua conta">
         {profile ? <MoreLink href={practicePath(practiceId, "perfil")}>Meu perfil</MoreLink> : null}
         {can(role, "agenda:view-own") ? <MoreLink href={`/pwa/${practiceId}`}>App do celular</MoreLink> : null}
+        <OpenFirstStepsItem />
         <MoreLink href="/seguranca">Minha segurança</MoreLink>
         <li className="border-t border-[#EEF1F0]">
           <SignOutButton className="flex min-h-12 w-full items-center px-3.5 text-left" failureClassName="block px-3.5 pb-3 text-xs text-destructive" />

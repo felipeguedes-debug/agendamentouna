@@ -83,6 +83,7 @@ Login da demo: os e-mails do seed com a senha `DEMO_PASSWORD` de `prisma/seed-de
 - O que abre sobre uma tela é um painel com estado na URL (`UrlPanel`, `src/components/url-panel.tsx`), renderizado pela página depois das checagens, para o 404 sair com o status certo (D-72, D-83). Parâmetros da agenda em `src/lib/agenda/params.ts`.
 - Bloqueio manual só por `createTimeBlock`, `updateTimeBlock` e `removeTimeBlock` (`src/lib/agenda/time-blocks.ts`). Leitura de bloqueio filtra `deletedAt: null`: removido com evento no Google fica até a exportação apagar (D-85).
 - O que espera alguém entra em `src/lib/pending`, que alimenta a tela Pendências e o contador do menu (D-84).
+- Primeiros passos, o pop-up do primeiro acesso, vem de `src/lib/onboarding/first-steps.ts` (D-112): cada passo se marca pelo que existe na conta, nunca por clique. Passo novo entra lá, com o link da tela, e no teste. Mudou uma etapa de `docs/implantacao.md`, confira a lista do admin e do gestor.
 - Tipo de atendimento só por `src/lib/appointment-types/appointment-types.ts`: ele diz quem atende e onde (`AppointmentTypeProfessional`, `AppointmentTypeLocation`), e agendar confere (`type_not_offered`). Salvar o tipo mantém o vínculo e o valor de quem está desativado. Teste que cria tipo ou profissional direto no banco liga com `offerEverywhere` (`tests/helpers/practice.ts`) (D-110).
 - Cadastro de profissional e ligação com as unidades só por `src/lib/professionals/professionals.ts` (D-91). Desativar é `deactivateProfessional`, com o que o gestor marcou no painel: login nesta conta, instância de WhatsApp e Google (D-107). Evento ao Inngest só por `sendWithoutWaiting` (`src/lib/inngest/client.ts`): nenhuma tela espera o Inngest, e o teste varre o código (D-92).
 - Unidades, horários e exceções só por `src/lib/locations/locations.ts` (D-86). Nome da conta e da organização só por `src/lib/practices/names.ts`; o topo mostra a organização em cima e a conta embaixo, e só o admin renomeia a organização (`organization:edit`, D-109). Ação nova de auditoria precisa de rótulo em `src/lib/audit/labels.ts`; o teste varre o código (D-87).
@@ -187,6 +188,7 @@ Login da demo: os e-mails do seed com a senha `DEMO_PASSWORD` de `prisma/seed-de
 | Dispositivo lembrado | `Session.rememberedDevice` |
 | Assinatura de aviso do aparelho, Web Push falso | `PushSubscription`, `SandboxPushMessage` |
 | Minutos em Pendências com os Sem confirmação | `ConfirmationWorkTime` |
+| Primeiros passos fechados | `FirstStepsDismissal` |
 | Primeiro admin da organização (convite) | `Invitation.organizationAdmin` |
 | Limite de tentativas de login | `RateLimit` |
 | Erro por conta | `ServerError` |

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 // The way into an empty database (D-93 and D-94): the operator's command creates the
@@ -15,6 +15,17 @@ function createAccount(baseURL: string, ...args: string[]) {
     env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL_TEST, DIRECT_URL: "", EMAIL_PROVIDER: "console", BETTER_AUTH_URL: baseURL },
     encoding: "utf8",
   });
+}
+
+/** Primeiros passos (D-112) opens for a new admin: closing it keeps it closed. */
+async function closeFirstSteps(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Primeiros passos da conta" });
+  await expect(dialog).toBeVisible();
+  // Closing saves in the background: a reload before the save goes out would bring it back.
+  const saved = page.waitForResponse((response) => response.request().method() === "POST" && Boolean(response.request().headers()["next-action"]));
+  await dialog.getByRole("button", { name: "Fechar" }).click();
+  await expect(dialog).toBeHidden();
+  await saved;
 }
 
 test("the first admin comes in by the command's invitation and registers a professional's WhatsApp", async ({ page, baseURL }) => {
@@ -39,6 +50,16 @@ test("the first admin comes in by the command's invitation and registers a profe
   await expect(page).toHaveURL(/\/conta\/[0-9a-f-]{36}/);
   const practicePath = new URL(page.url()).pathname;
 
+  // Primeiros passos opens on the first access, with nothing ready, and stays closed after.
+  const firstSteps = page.getByRole("dialog", { name: "Primeiros passos da conta" });
+  await expect(firstSteps.getByText("0 de 9 prontos")).toBeVisible();
+  await expect(firstSteps.getByRole("link", { name: /Cadastre os profissionais/ })).toHaveAttribute("href", `${practicePath}/profissionais`);
+  await closeFirstSteps(page);
+  await page.reload();
+  // The pop-up would come with the page's script: wait for it before saying it did not.
+  await page.waitForLoadState("networkidle");
+  await expect(firstSteps).toBeHidden();
+
   // The table by practice is the admin's: the invitation gave more than a manager has.
   await page.goto(`${practicePath}/saude`);
   await expect(page.getByRole("heading", { name: "Por conta da organização" })).toBeVisible();
@@ -56,6 +77,12 @@ test("the first admin comes in by the command's invitation and registers a profe
   await page.getByRole("button", { name: "Salvar instância" }).click();
   await expect(page.getByText("Instância salva.")).toBeVisible();
   await expect(page.getByTestId("whatsapp-status")).toContainText("aguardando QR Code");
+
+  // The user menu opens it again, read now: the professional is ready.
+  await page.getByRole("button", { name: "Menu de Primeira Pessoa" }).click();
+  await page.getByRole("menuitem", { name: "Primeiros passos" }).click();
+  await expect(firstSteps.getByText("1 de 9 prontos")).toBeVisible();
+  await closeFirstSteps(page);
 
   // Back from the server: the address and the number show, and the token never does.
   await page.reload();
@@ -80,6 +107,7 @@ test("an error on a practice's screen goes on its panel, without the text (D-101
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Criar acesso" }).click();
   await expect(page).toHaveURL(/\/conta\/[0-9a-f-]{36}/);
+  await closeFirstSteps(page);
 
   // A time zone Intl does not know makes the agenda throw: a real error, in the real build.
   const pg = new Client({ connectionString: process.env.DATABASE_URL_TEST });
@@ -112,6 +140,7 @@ test("a bad instance address is refused on the screen, with nothing saved", asyn
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Criar acesso" }).click();
   await expect(page).toHaveURL(/\/conta\/[0-9a-f-]{36}/);
+  await closeFirstSteps(page);
 
   await page.goto(`${new URL(page.url()).pathname}/profissionais?novo=1`);
   await page.getByLabel("Nome").fill("Dr. Segundo");

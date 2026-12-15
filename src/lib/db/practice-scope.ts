@@ -47,6 +47,7 @@ export const PRACTICE_SCOPED_MODELS = [
   "ServerError",
   // Minutes on the "Sem confirmação" list (PRD 8, D-75).
   "ConfirmationWorkTime",
+  "FirstStepsDismissal",
   "AuditEvent",
 ] as const satisfies readonly Prisma.ModelName[];
 

@@ -521,6 +521,7 @@ model Practice {
   crmInboundEvents         CrmInboundEvent[]
   auditEvents              AuditEvent[]
   confirmationWorkTimes    ConfirmationWorkTime[]
+  firstStepsDismissals     FirstStepsDismissal[]
   serverErrors             ServerError[]
 
   @@index([organizationId])
@@ -1236,6 +1237,20 @@ model ConfirmationWorkTime {
 
   @@unique([id, practiceId])
   @@unique([practiceId, userId, date])
+}
+
+// Primeiros passos (D-112): the person closed the list in this practice, on any device.
+// The user is an id only, as in ConfirmationWorkTime: no way from here to their other practices.
+model FirstStepsDismissal {
+  id          String   @id @default(uuid()) @db.Uuid
+  practiceId  String   @db.Uuid
+  userId      String   @db.Uuid
+  dismissedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  practice Practice @relation(fields: [practiceId], references: [id])
+
+  @@unique([id, practiceId])
+  @@unique([practiceId, userId])
 }
 
 // A server error of a practice's screen or job (D-101, PRD 7): where it happened and

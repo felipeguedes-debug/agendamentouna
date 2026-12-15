@@ -135,6 +135,7 @@ D-01 a D-25 correspondem, na mesma ordem, aos pontos da revisão do PRD. D-26 e 
 | D-109 | A organização no topo, o nome da conta na tela e unidade sem profissional desativado | Decidida |
 | D-110 | Tipo de atendimento por profissional e unidade, e lista de profissionais sem os desativados | Decidida |
 | D-111 | O admin da organização cria conta pela tela | Decidida |
+| D-112 | Primeiros passos: a lista de cada papel no primeiro acesso | Decidida |
 
 ### D-01 · Login com Google separado do vínculo da agenda
 
@@ -1566,3 +1567,22 @@ Decisões tomadas para deixar o código publicável na Vercel com Supabase. Nada
 - **O que continua com o operador:** a primeira organização de um banco vazio e o convite do primeiro admin (D-93), porque antes disso não há admin para usar a tela.
 - **Testes:** `src/lib/practices/create.test.ts`, `src/lib/operator/first-account.test.ts`, `conta/[practiceId]/contas/page.test.ts` e `conta/sections.test.ts`. O e2e não tem admin de organização, e o fluxo foi conferido no servidor local.
 - **No PRD:** seção 3 (requisito 3) e seção 11 (Contas da organização, Configurações).
+
+### D-112 · Primeiros passos: a lista de cada papel no primeiro acesso
+
+- **Status:** Decidida em 14/12/2026, a pedido de Felipe Guedes, que escolheu uma lista por papel que se marca sozinha.
+- **Problema:** quem entra pela primeira vez numa conta não sabe por onde começar. O guia de implantação (`docs/implantacao.md`) é para quem implanta; a pessoa na tela precisa do próximo passo dela, ali mesmo.
+- **Decisão** (`src/lib/onboarding/first-steps.ts`, diálogo no layout da conta):
+  - **Uma lista por papel:**
+    - **Admin e gestor**, para montar a conta: verificação em duas etapas, profissionais, horários, tipos, equipe, Google, WhatsApp, régua e pacientes, na ordem do guia.
+    - **Secretária:** verificação em duas etapas, primeiro paciente, primeiro agendamento e primeira mudança de status.
+    - **Profissional:** verificação em duas etapas, o próprio Google Agenda e o app no celular com os avisos.
+  - **Cada item se marca sozinho,** pelo que já existe na conta, e nunca por clique. Os da conta valem para todos os profissionais ativos: o horário, o Google e o WhatsApp só ficam prontos quando todos têm. Os da secretária são as ações dela, lidas na trilha de auditoria. Os do profissional são dele: o vínculo do próprio cadastro e um aparelho com aviso ligado. A Synkronos fica de fora, porque nem toda conta usa.
+  - **Abre sozinho** ao entrar numa conta enquanto houver item pendente e a pessoa não tiver fechado a lista naquela conta. Fechar vale para todos os aparelhos e só naquela conta, porque o admin que cria uma conta nova precisa da lista dela. Seguir o link de um item também fecha.
+  - **Reabre pelo menu do usuário,** em Primeiros passos, com os itens lidos na hora. No celular, em Mais.
+  - **Quem já usava a agenda** vê a lista uma vez, só se falta algo: o que já fez está marcado. A migração não fecha por ninguém.
+  - **Guardado em `FirstStepsDismissal`,** por pessoa e conta, com a data. Sem relação com `User`, como `ConfirmationWorkTime`.
+  - **Diálogo no layout,** e não painel na URL (D-83): ele aparece sobre qualquer tela da conta e não tem dado que precise de 404. A lista só é lida enquanto a pessoa não fechou; depois, ao reabrir.
+- **e2e:** as pessoas do `prepare-database` começam com a lista fechada. O fluxo da primeira conta confere que ela abre para o admin novo, fecha e não volta.
+- **No PRD:** seção 3 (requisito 3) e seção 11 (Primeiros passos).
+

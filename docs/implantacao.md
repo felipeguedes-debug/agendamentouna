@@ -55,8 +55,9 @@ O comando mostra o host do banco antes de agir: confira que é o de produção. 
 1. O admin abre o link do convite, concorda com os Termos de uso e a Política de privacidade e cria a senha (D-106).
 2. Ativa o 2FA em **Segurança**, no menu do usuário. Se alguma conta dele exige 2FA, o sistema leva a pessoa à tela de segurança antes da agenda (D-36).
 3. Depois, pode entrar com o Google, desde que o e-mail seja o do convite (D-35).
+4. Na primeira entrada em cada conta, abre o pop-up **Primeiros passos**: a lista das etapas deste guia, cada uma com o link da tela e marcada sozinha quando fica pronta. Fechado, ele não volta naquela conta; reabre em **Primeiros passos**, no menu do usuário, ou em **Mais**, no celular. A secretária e o profissional recebem a lista do papel deles (D-112).
 
-**Pronto quando:** o admin vê a agenda vazia da conta nova.
+**Pronto quando:** o admin vê a agenda vazia da conta nova, com os Primeiros passos por cima.
 
 ## 3. Nome da conta e unidades
 
@@ -75,7 +76,9 @@ Desativar um profissional abre um painel em que o gestor escolhe o que sai junto
 
 ## 5. Horários e exceções
 
-Em **Unidades e horários**, cada unidade mostra os profissionais ativos que atendem nela. Para cada um, preencha o horário de atendimento por dia da semana. Folgas, férias e feriados entram como exceções de dia inteiro (D-86).
+Em **Unidades e horários › Horários e exceções**, escolha o profissional no alto da tela e monte os intervalos de cada dia da semana, cada um com a unidade em que ele atende. O almoço é o espaço entre dois intervalos (D-86).
+
+Folgas, férias e feriados entram em **Exceções**, como dias inteiros, com o motivo e a unidade. Uma exceção pode valer para todos os profissionais de uma vez. Para poucas horas, use Bloquear na agenda.
 
 O horário não impede agendar fora dele: ele mostra as horas livres no Novo agendamento e entra na taxa de ocupação dos Indicadores.
 
@@ -97,6 +100,8 @@ O agendamento só oferece o tipo para o profissional e a unidade escolhidos, e r
 - **Configurações › Equipe › Usuários:** convide cada pessoa por e-mail, com o papel. O convite de Profissional pede o cadastro de profissional a que o login se liga. O convite vale 7 dias e uma vez só.
 - Uma pessoa pode ter papéis diferentes em contas diferentes, e troca de conta pelo seletor do topo sem sair.
 - **Configurações › Consultório › Segurança e integrações:** ligue **Exigir 2FA** para a conta. A tela mostra quem ainda não ativou, inclusive o próprio gestor (D-36, D-71).
+
+No primeiro acesso, cada pessoa vê os Primeiros passos do papel dela: a secretária, o primeiro paciente, o primeiro agendamento e a primeira mudança de status; o profissional, o próprio Google e o app no celular (D-112).
 
 **Pronto quando:** todos aceitaram o convite e ninguém aparece sem 2FA, se a conta exige.
 
@@ -174,10 +179,10 @@ Os agendamentos importados entram com a régua desligada (D-48). Revise a agenda
 
 ## 13. App do profissional
 
-O profissional abre o sistema no celular e instala o app pelo aviso Instale o app. O app abre direto na agenda do dia dele (D-76).
+O profissional abre o sistema no celular e instala o app como mostra o quadro **Instale no celular**: no Android, pelo menu do Chrome, em Instalar app; no iPhone, pelo Safari, em Compartilhar e depois Adicionar à Tela de Início. O app abre direto na agenda do dia dele (D-76).
 
-- Ele pode pedir que o aparelho seja lembrado por 30 dias. Isso não pula o 2FA (D-77).
-- Ao ligar os avisos de confirmação, o celular avisa quando um paciente confirma. O aviso mostra só o horário, nunca o nome do paciente, porque aparece na tela bloqueada (D-78).
+- Pelo sino no alto do app, em **Notificações e este aparelho**, ele pode manter o aparelho conectado por 30 dias desde o último uso. Sem isso, a sessão termina depois de 12 horas sem uso. Isso não pula o 2FA (D-77).
+- No mesmo lugar, ele liga os avisos de confirmação: o celular avisa quando um paciente confirma. O aviso mostra só o horário, nunca o nome do paciente, porque aparece na tela bloqueada (D-78). No iPhone, os avisos só funcionam com o app instalado na Tela de Início.
 - Sem internet, a agenda sai da tela: nada fica guardado no aparelho.
 
 **Pronto quando:** o profissional recebe no celular o aviso da confirmação de teste.

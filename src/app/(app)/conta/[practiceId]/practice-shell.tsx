@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { switchPractice } from "../../actions";
+import { useFirstSteps } from "./_primeiros-passos/first-steps-dialog";
 import { activeSegment, isSettingsSegment, practicePath } from "../sections";
 import { PatientSearch } from "./patient-search";
 
@@ -152,6 +153,7 @@ export function TopBar({
   ownProfile: boolean;
   phoneApp: boolean;
 }) {
+  const firstSteps = useFirstSteps();
   return (
     <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-border bg-white py-2 pr-3 pl-3 md:gap-4 md:pr-5 md:pl-0">
       <div className="hidden w-[88px] shrink-0 justify-center md:flex">
@@ -208,6 +210,7 @@ export function TopBar({
                 <Link href={`/pwa/${practiceId}`}>App do celular</Link>
               </DropdownMenuItem>
             ) : null}
+            {firstSteps ? <DropdownMenuItem onSelect={firstSteps.open}>Primeiros passos</DropdownMenuItem> : null}
             <DropdownMenuItem asChild>
               <Link href="/seguranca">Segurança</Link>
             </DropdownMenuItem>
