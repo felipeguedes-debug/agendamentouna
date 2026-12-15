@@ -34,6 +34,7 @@ const ENTITY_FALLBACK: Record<string, string> = {
   ScheduleException: "Exceção de horário",
   CrmConnection: "SynkronosCRM",
   ContactConsent: "Consentimento",
+  Report: "Relatórios",
 };
 
 function periodStart(period: AuditPeriod, timeZone: string, now: Date) {

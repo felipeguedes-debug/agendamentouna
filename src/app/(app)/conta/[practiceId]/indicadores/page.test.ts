@@ -8,8 +8,8 @@ import IndicatorsPage from "./page";
 vi.mock("next/headers");
 
 // The panel of PRD 8 is for whoever has reports:practice: manager and admin. The
-// secretary's day and week and the professional's own numbers are on the agenda's
-// panel (D-74). The consolidated view of the organization is the admin's alone.
+// secretary and the professional have other tabs of Relatórios (D-113) and the value
+// panel of the agenda (D-74). The consolidated view of the organization is the admin's alone.
 
 let organizationId: string;
 let practiceId: string;

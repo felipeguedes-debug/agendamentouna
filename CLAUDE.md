@@ -93,6 +93,7 @@ Login da demo: os e-mails do seed com a senha `DEMO_PASSWORD` de `prisma/seed-de
 - Consentimento de contato só por `recordConsent` (`src/lib/patients/consent.ts`) ou no cadastro (`createPatientQuick` com `consentChannel`). `ContactConsent` é só de inserção (trigger e `APPEND_ONLY_MODELS`): revogar é gravar linha nova com `granted: false`. O estado é a linha mais recente (`latestConsents`); só "granted" entra na régua. Tipos e canais que a tela usa ficam em `src/lib/domain/consent.ts`, sem dependência do banco.
 - Importação em `src/lib/imports`: `readSheet` lê e valida o arquivo, `importPatients` deduplica pelo celular normalizado, `importAgenda` cria cada linha por `importAppointment` (régua desligada, origem `IMPORT`). Linha com problema vai para o relatório (`ImportReport`), que não é guardado. Modelos em `public/modelos`; mudou coluna, mude `templates.ts` e o modelo juntos (o teste confere).
 - Exportação e exclusão do titular só por `exportPatientData` e `erasePatient` (`src/lib/patients/data-requests.ts`). Paciente nunca é apagado; anonimizado tem `anonymizedAt` e some das buscas. Campo novo com dado pessoal ou texto livre ligado ao paciente precisa entrar na exclusão e na exportação.
+- Data de nascimento por `src/lib/patients/birth-date.ts`, só a data, sem fuso. `Patient.birthdayKey` (mês e dia) é mantido por trigger do banco; não grave nele (D-114).
 
 ## Régua de WhatsApp (D-51 a D-56)
 
@@ -143,6 +144,14 @@ Login da demo: os e-mails do seed com a senha `DEMO_PASSWORD` de `prisma/seed-de
 - `src/lib/indicators/seed.test.ts` roda `seedDemo(now)` num domingo conhecido e compara com números contados à mão. **Mudou o seed, conte de novo à mão**, sem usar as regras.
 - Entre contas só `loadOrganizationIndicators` (`reports:consolidated`), limitado à organização do admin e lendo cada conta pelo cliente dela.
 - Tempo da secretária: `recordConfirmationWorkMinute`, pela batida de `work-timer.tsx` enquanto Pendências mostra os Sem confirmação (D-84). O tempo de uma pessoa nunca aparece em tela.
+
+## Relatórios (D-113)
+
+- Contas em `src/lib/reports/rules.ts`, puro; leituras em `reports.ts`, pelo cliente com escopo. Valor e falta são os de `src/lib/indicators/rules.ts` (D-13): nunca uma segunda conta.
+- As abas, com a permissão que cada página checa, ficam em `src/app/(app)/conta/report-tabs.ts`; o teste confere a página. Indicadores é uma delas, em `/indicadores`. As peças das telas estão em `relatorios/_relatorios`.
+- Com `reports:own` o profissional vê só os próprios atendimentos e nenhuma lista de pacientes: quem filtra é a leitura, não a tela.
+- Planilha só por `exportReport` (`src/lib/reports/export.ts`), que grava `report.exported`, e só com `reports:export`. Relatório novo entra em `EXPORTABLE_REPORTS`.
+- A lista para na tela em `SCREEN_ROWS`, com o total, e a planilha leva tudo. Nenhuma consulta por paciente. Nenhum relatório manda mensagem.
 
 ## Isolamento por conta (regra obrigatória, D-02 e D-30)
 

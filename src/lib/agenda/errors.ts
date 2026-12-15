@@ -44,6 +44,7 @@ export const AGENDA_ERROR_TEXT = {
   patient_unavailable: "Paciente não encontrado.",
   name_required: "Informe o nome do paciente.",
   invalid_phone: "Informe um celular válido, com DDD.",
+  invalid_birth_date: "Confira a data de nascimento: um dia que existe, depois de 1900 e até hoje.",
   phone_taken: "Já existe um paciente com esse celular nesta conta.",
   type_name_required: "Informe o nome do tipo.",
   invalid_category: "Escolha uma categoria da lista.",

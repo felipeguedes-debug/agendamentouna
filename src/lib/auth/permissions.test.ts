@@ -51,7 +51,11 @@ const EXPECTED: Record<Permission, AccessRole[]> = {
   // Relatórios.
   "reports:consolidated": [A],
   "reports:practice": [A, M],
-  "reports:day-week": [A, M, S],
+  // D-113: the secretary's are the contact lists and the no-shows, without billing or
+  // spreadsheets; the professional's are billing and no-shows of their own appointments.
+  "reports:billing": [A, M],
+  "reports:agenda": [A, M, S],
+  "reports:export": [A, M],
   "reports:own": [P],
   // Outside the table (D-40).
   "practice-settings:edit": [A, M],

@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CONSENT_CHANNEL_LABELS } from "@/lib/domain/labels";
 import { MANUAL_CONSENT_CHANNELS, type ConsentState } from "@/lib/domain/consent";
-import { erasePatientAction, exportPatientAction, recordConsentAction, updatePatientPhoneAction, type ActionResult } from "../actions";
+import { EARLIEST_BIRTH_DATE } from "@/lib/patients/birth-date";
+import { erasePatientAction, exportPatientAction, recordConsentAction, updatePatientBirthDateAction, updatePatientPhoneAction, type ActionResult } from "../actions";
 import { downloadText } from "./download";
 
 /**
@@ -103,6 +104,29 @@ export function PatientPhoneForm({ practiceId, patientId, phone }: { practiceId:
       </div>
       <Button type="submit" variant="outline" disabled={pending} className="self-start">
         {pending ? "Salvando…" : "Salvar celular"}
+      </Button>
+    </form>
+  );
+}
+
+/** The patient's date of birth, optional, for the birthdays report (D-114). Empty clears it. */
+export function PatientBirthDateForm({ practiceId, patientId, birthDate }: { practiceId: string; patientId: string; birthDate: string | null }) {
+  const [result, action, pending] = useActionState(updatePatientBirthDateAction.bind(null, practiceId, patientId), {} as ActionResult);
+  const submit = useSubmitKeepingValues(action);
+
+  return (
+    <form action={action} onSubmit={submit} className="flex flex-col gap-3" aria-label="Alterar data de nascimento">
+      {result.error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{result.error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <div className="space-y-1.5">
+        <Label htmlFor="patient-birth-date">Data de nascimento (opcional)</Label>
+        <Input id="patient-birth-date" name="birthDate" type="date" min={EARLIEST_BIRTH_DATE} defaultValue={birthDate ?? ""} />
+      </div>
+      <Button type="submit" variant="outline" disabled={pending} className="self-start">
+        {pending ? "Salvando…" : "Salvar data"}
       </Button>
     </form>
   );

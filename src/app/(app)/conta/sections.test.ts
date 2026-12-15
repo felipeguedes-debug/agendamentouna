@@ -10,9 +10,9 @@ const groups = (role: Parameters<typeof settingsGroups>[0]) => settingsGroups(ro
 
 describe("practice sections", () => {
   it("keeps the daily work in the side menu", () => {
-    expect(labels(mainSections("PRACTICE_MANAGER"))).toEqual(["Agenda", "Pendências", "Pacientes", "Indicadores"]);
-    expect(labels(mainSections("SECRETARY"))).toEqual(["Agenda", "Pendências", "Pacientes"]);
-    expect(labels(mainSections("PROFESSIONAL"))).toEqual(["Agenda", "Pendências"]);
+    expect(labels(mainSections("PRACTICE_MANAGER"))).toEqual(["Agenda", "Pendências", "Pacientes", "Relatórios"]);
+    expect(labels(mainSections("SECRETARY"))).toEqual(["Agenda", "Pendências", "Pacientes", "Relatórios"]);
+    expect(labels(mainSections("PROFESSIONAL"))).toEqual(["Agenda", "Pendências", "Relatórios"]);
   });
 
   it("groups the settings each role may open", () => {
@@ -58,8 +58,10 @@ describe("practice sections", () => {
     expect(samePlaceIn(PRACTICE, "PROFESSIONAL", "pendencias")).toBe(`/conta/${PRACTICE}/pendencias`);
     expect(samePlaceIn(PRACTICE, "SECRETARY", "profissionais")).toBe(`/conta/${PRACTICE}`);
     expect(samePlaceIn(PRACTICE, "PRACTICE_MANAGER", "profissionais")).toBe(`/conta/${PRACTICE}/profissionais`);
-    expect(samePlaceIn(PRACTICE, "SECRETARY", "indicadores")).toBe(`/conta/${PRACTICE}`);
-    expect(samePlaceIn(PRACTICE, "PRACTICE_MANAGER", "indicadores")).toBe(`/conta/${PRACTICE}/indicadores`);
+    // Indicadores is a tab of Relatórios (D-113), whose entry opens the first tab of the role.
+    expect(activeSegment("indicadores")).toBe("relatorios");
+    expect(samePlaceIn(PRACTICE, "SECRETARY", "indicadores")).toBe(`/conta/${PRACTICE}/relatorios`);
+    expect(samePlaceIn(PRACTICE, "PRACTICE_MANAGER", "relatorios")).toBe(`/conta/${PRACTICE}/relatorios`);
     expect(samePlaceIn(PRACTICE, "SECRETARY", "integracoes")).toBe(`/conta/${PRACTICE}`);
     expect(samePlaceIn(PRACTICE, "PRACTICE_MANAGER", "integracoes")).toBe(`/conta/${PRACTICE}/integracoes`);
     expect(samePlaceIn(PRACTICE, "SECRETARY", "unidades")).toBe(`/conta/${PRACTICE}`);

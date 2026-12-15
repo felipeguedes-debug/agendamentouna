@@ -67,16 +67,16 @@ O modelo é Organização > Conta (consultório) > Profissional, e um usuário p
 | Profissional | Quem atende, dentro de uma conta. Agenda própria, um Google Agenda vinculado e um canal de WhatsApp próprio (instância WhatsAPI); atende em uma ou mais unidades. O mesmo médico em duas contas são dois Profissionais, que podem apontar para o mesmo Usuário e o mesmo Vínculo Google (D-04) | Médico, dentista, enfermeira esteta |
 | Vínculo Google | Autorização OAuth de uma conta Google, com refresh token criptografado; serve a todos os Profissionais da mesma pessoa (D-01, D-04) | Google Agenda do Dr. Otávio |
 | Usuário | Pessoa que faz login. Recebe um papel por conta | Secretária, gestor, o próprio profissional |
-| Paciente | Cadastro por conta (nome, celular, convênio, consentimento de contato). Não é usuário |  |
+| Paciente | Cadastro por conta (nome, celular, convênio, data de nascimento opcional, consentimento de contato). Não é usuário (D-114) |  |
 
 **Papéis por conta.**
 
 | Papel | Agenda | Tipos e valores | Régua de WhatsApp | Usuários e Google Agenda | Relatórios |
 | --- | --- | --- | --- | --- | --- |
-| Admin da organização | Tudo, em todas as contas | Edita | Edita e cria templates | Convida, remove, aloca | Consolidado por conta |
-| Gestor da conta | Tudo na conta | Edita | Edita | Convida secretárias; ao desativar um profissional, pode encerrar o login dele na conta (D-107); envia ao profissional o link de vínculo do Google, que ele mesmo autoriza (D-01) | Da conta |
-| Secretária | Marca, remarca, confirma, cancela, bloqueia | Só visualiza | Dispara manual e vê log | Não | Do dia e da semana |
-| Profissional | Vê a própria agenda; bloqueia horários; marca chegada; resolve as pendências do Google da própria agenda (D-10) | Vê os próprios | Vê o log dos próprios pacientes | Vincula o próprio Google Agenda | Dos próprios atendimentos |
+| Admin da organização | Tudo, em todas as contas | Edita | Edita e cria templates | Convida, remove, aloca | Consolidado por conta e todos os relatórios, com planilha (D-113) |
+| Gestor da conta | Tudo na conta | Edita | Edita | Convida secretárias; ao desativar um profissional, pode encerrar o login dele na conta (D-107); envia ao profissional o link de vínculo do Google, que ele mesmo autoriza (D-01) | Da conta: indicadores, faturamento, pacientes, faltas, aniversariantes e reativação, com planilha (D-113) |
+| Secretária | Marca, remarca, confirma, cancela, bloqueia | Só visualiza | Dispara manual e vê log | Não | Pacientes, faltas, aniversariantes e reativação, sem faturamento e sem planilha (D-113) |
+| Profissional | Vê a própria agenda; bloqueia horários; marca chegada; resolve as pendências do Google da própria agenda (D-10) | Vê os próprios | Vê o log dos próprios pacientes | Vincula o próprio Google Agenda | Faturamento e faltas dos próprios atendimentos (D-113) |
 
 O admin da organização tem tudo o que o gestor tem, em todas as contas da organização. Fora da tabela, as configurações da conta e a trilha de auditoria ficam com gestor e admin. Conta sem acesso responde como inexistente; tela sem permissão responde "sem permissão" (D-39, D-40).
 
@@ -111,7 +111,7 @@ Cada horário nasce com um tipo de atendimento, e o tipo carrega categoria, dura
 | Régua | Qual cadência de lembrete se aplica (seção 6) |
 | Permite agendamento online | Sim ou não (fase 3, D-27) |
 
-**Agendamento.** Campos obrigatórios: paciente (busca por nome ou celular, sem acento; cadastro rápido inline com nome, celular e convênio, D-45), profissional, unidade (pré-selecionada quando o profissional atende em uma só), tipo (só os que o profissional atende naquela unidade, D-110), data e hora. Opcionais: observação interna (não vai para o paciente nem para o Google), origem do lead (Instagram, indicação, site, outro) e convênio como campo simples de texto (padrão Particular; sem guia nem TISS). Status: Agendado > Confirmado > Chegou > Em atendimento > Atendido, com saídas Faltou, Cancelado pelo paciente, Cancelado pelo consultório e Reagendado (D-10). Reagendar cria um agendamento novo ligado ao original, que fica com status Reagendado (D-11); o novo mantém tipo, duração e valor (D-44). Toda mudança de status fica no histórico com autor e hora.
+**Agendamento.** Campos obrigatórios: paciente (busca por nome ou celular, sem acento; cadastro rápido inline com nome, celular, convênio e data de nascimento opcional, D-45, D-114), profissional, unidade (pré-selecionada quando o profissional atende em uma só), tipo (só os que o profissional atende naquela unidade, D-110), data e hora. Opcionais: observação interna (não vai para o paciente nem para o Google), origem do lead (Instagram, indicação, site, outro) e convênio como campo simples de texto (padrão Particular; sem guia nem TISS). Status: Agendado > Confirmado > Chegou > Em atendimento > Atendido, com saídas Faltou, Cancelado pelo paciente, Cancelado pelo consultório e Reagendado (D-10). Reagendar cria um agendamento novo ligado ao original, que fica com status Reagendado (D-11); o novo mantém tipo, duração e valor (D-44). Toda mudança de status fica no histórico com autor e hora.
 
 **Transições de status (D-11).**
 
@@ -262,6 +262,8 @@ A métrica que define o produto é a taxa de falta: iClinic promete até 30% de 
 | Valor previsto vs realizado | Valor realizado ÷ valor previsto no período, com as definições do painel da seção 4 (D-13) | Acima de 85% |
 | Adoção por conta | Contas com 5+ dias úteis de uso na semana ÷ contas ativas. Uso é ação de usuário na trilha de auditoria, de segunda a sábado; a taxa entre contas é só do admin da organização (D-75) | Acima de 90% |
 
+Além do painel, a aba Relatórios corta os mesmos dados para a gestão do consultório: faturamento da agenda mês a mês, pacientes novos e ativos, faltas por dia e horário, aniversariantes e pacientes a reativar. Faturamento e falta usam as definições da D-13 (D-113).
+
 ## 9. Escopo do MVP e roadmap
 
 O MVP é o que faz uma secretária trocar a planilha pelo sistema numa semana: agenda multiusuário, tipos com valor, Google Agenda de mão dupla e régua de WhatsApp com confirmação automática. O que não reduz falta nem economiza tempo da secretária fica para depois.
@@ -358,6 +360,7 @@ Cinco telas principais têm mockup; os [mockups](https://claude.ai/artifact/5NFz
 | Primeiros passos | Pop-up do primeiro acesso a cada conta, com a lista do papel: montar a conta (admin e gestor), o dia a dia da agenda (secretária) ou o Google e o app (profissional). Cada passo leva à tela e se marca sozinho; fechada, reabre pelo menu do usuário ou por Mais (D-112) | 3 |
 | Log de disparos por agendamento | Passos, entrega e resposta, na aba Mensagens do agendamento (D-83) | 6 |
 | Indicadores | Indicadores da seção 8, por conta, para gestor e admin, com o consolidado da organização para o admin (D-26, D-74, D-75) | 8 |
+| Relatórios | O item do menu que reúne, em abas, Indicadores, Faturamento (previsto, realizado e Sem baixa por profissional, tipo, convênio, unidade e origem, mês a mês), Pacientes (novos por origem e convênio), Faltas (por dia, horário, profissional e tipo, e reincidentes), Aniversariantes e Reativação (quem não volta há 3, 6 ou 12 meses). Cada papel vê as abas que pode; gestor e admin baixam em planilha, com auditoria (D-113) | 3, 8 |
 | Saúde da operação | Entrega de WhatsApp, motivos do que não saiu, instâncias, filas e falhas do Google e do CRM e erros por rota, para gestor e admin, com a tabela por conta para o admin (D-101) | 7 |
 | Página inicial e política de privacidade | Públicas, sem login, com texto provisório: a verificação do Google pede as duas (D-99). A página inicial fica em `/inicio`, o endereço informado ao Google, e `/` vai para o login (D-106) | 7 |
 | Aviso antes do login | Por cima do login, uma vez por aparelho: Li e concordo com os Termos de uso e a Política de privacidade, ou Não concordo, que não deixa entrar (D-106) | 3, 7 |

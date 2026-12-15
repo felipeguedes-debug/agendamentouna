@@ -8,7 +8,6 @@ import { OPEN_STATUSES, PREDICTED_STATUSES } from "@/lib/appointments/status";
 import {
   addDays,
   addMonths,
-  DEFAULT_TIME_ZONE,
   eachDay,
   firstOfMonth,
   mondayOf,
@@ -18,7 +17,10 @@ import {
   weekdayOf,
   type IsoDate,
 } from "@/lib/dates/zoned";
+import { agendaTimeZone } from "./time-zone";
 import type { AgendaFilters, AgendaQuery, AgendaView, StatusFilter } from "./params";
+
+export { agendaTimeZone };
 
 /**
  * The agenda views of PRD 4: day, week, month, multi-professional and the day list
@@ -65,12 +67,6 @@ export function periodOf(view: AgendaView, date: IsoDate): { start: IsoDate; end
   }
   if (view === "mes") return { start: firstOfMonth(date), endExclusive: addMonths(date, 1) };
   return { start: date, endExclusive: addDays(date, 1) };
-}
-
-/** The time zone of the practice's first active location (D-41). */
-export async function agendaTimeZone(db: PracticeScopedClient) {
-  const location = await db.location.findFirst({ where: { active: true }, orderBy: { createdAt: "asc" }, select: { timeZone: true } });
-  return location?.timeZone ?? DEFAULT_TIME_ZONE;
 }
 
 /** Professionals the user may see, and the ids a filter narrows them to (null: no narrowing). */

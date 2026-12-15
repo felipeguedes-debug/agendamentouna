@@ -2,6 +2,9 @@ import type { PracticeContext } from "@/lib/auth/access";
 import { can } from "@/lib/auth/permissions";
 import { AgendaError } from "@/lib/agenda/errors";
 import { markPatientsForCrmSync, requestCrmSync } from "@/lib/crm/queue";
+import { agendaTimeZone } from "@/lib/agenda/time-zone";
+import { todayIn, type IsoDate } from "@/lib/dates/zoned";
+import { birthDateToDb, parseBirthDate } from "@/lib/patients/birth-date";
 import { DEFAULT_INSURANCE } from "@/lib/patients/patients";
 import { normalizePhone } from "@/lib/patients/phone";
 import { MAX_PATIENT_ROWS, ROW_ERROR } from "./errors";
@@ -22,7 +25,7 @@ const MAX_NOTES = 1000;
 const QUERY_CHUNK = 1000;
 const INSERT_CHUNK = 500;
 
-export type NewPatient = { name: string; phone: string; insurance: string | null; notes: string | null; consent: boolean | null };
+export type NewPatient = { name: string; phone: string; insurance: string | null; notes: string | null; birthDate: IsoDate | null; consent: boolean | null };
 
 function assertCanImport({ access }: PracticeContext) {
   if (!can(access.role, "patients:import")) throw new AgendaError("not_allowed", "Only the manager imports");
@@ -49,6 +52,7 @@ async function insertBatch(context: PracticeContext, batch: NewPatient[]) {
         phone: patient.phone,
         insurance: patient.insurance ?? DEFAULT_INSURANCE,
         notes: patient.notes,
+        birthDate: birthDateToDb(patient.birthDate),
       })),
       select: { id: true, phone: true },
     });
@@ -108,6 +112,7 @@ export async function importPatients(context: PracticeContext, bytes: Uint8Array
   const errors: ImportRowError[] = [];
   const patients: NewPatient[] = [];
   const firstLine = new Map<string, number>();
+  const today = todayIn(await agendaTimeZone(context.db));
 
   for (const row of sheet.rows) {
     const messages: string[] = [];
@@ -124,6 +129,9 @@ export async function importPatients(context: PracticeContext, bytes: Uint8Array
     if (notes && notes.length > MAX_NOTES) messages.push(ROW_ERROR.textTooLong("observacoes"));
     const consent = parseYesNo(sheet.cell(row, "consentimento_whatsapp"));
     if (consent === "invalid") messages.push(ROW_ERROR.invalidConsent);
+    const typedBirthDate = sheet.cell(row, "data_nascimento");
+    const birthDate = parseBirthDate(typedBirthDate, today);
+    if (birthDate === "invalid") messages.push(ROW_ERROR.invalidBirthDate(typedBirthDate));
     // The first valid row of a phone wins; a later one is a mistake in the sheet.
     if (messages.length === 0 && phone) {
       const first = firstLine.get(phone);
@@ -132,7 +140,7 @@ export async function importPatients(context: PracticeContext, bytes: Uint8Array
     }
 
     if (messages.length > 0) errors.push(rowError(row, messages));
-    else patients.push({ name, phone: phone!, insurance, notes, consent: consent === "empty" ? null : consent === "yes" });
+    else patients.push({ name, phone: phone!, insurance, notes, birthDate: birthDate as IsoDate | null, consent: consent === "empty" ? null : consent === "yes" });
   }
 
   const { created, existing } = await createMissingPatients(context, patients);

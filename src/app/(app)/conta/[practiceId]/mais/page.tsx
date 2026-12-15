@@ -36,7 +36,7 @@ export default async function MorePage({ params }: PageProps<"/conta/[practiceId
   const { practiceId } = await params;
   const { user, access } = await requirePracticeAccess(practiceId);
   const { role } = access;
-  const reports = mainSections(role).filter((section) => section.segment === "indicadores");
+  const reports = mainSections(role).filter((section) => section.segment === "relatorios");
   const profile = visibleSections(role).some((section) => section.segment === "perfil");
 
   return (

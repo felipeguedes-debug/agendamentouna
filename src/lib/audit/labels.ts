@@ -22,6 +22,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "patient.updated": "Alterou o paciente",
   "patient.exported": "Exportou os dados do paciente",
   "patient.anonymized": "Excluiu os dados a pedido",
+  "report.exported": "Baixou a planilha de um relatório",
   "contact_consent.recorded": "Registrou o consentimento",
   "appointment_type.created": "Criou um tipo de atendimento",
   "appointment_type.updated": "Alterou o tipo de atendimento",
@@ -78,6 +79,7 @@ const FIELD_LABELS: Record<string, string> = {
   address: "endereço",
   apiUrl: "URL da instância",
   allDayEventsBlock: "regra de dia inteiro",
+  birthDate: "data de nascimento",
   cadenceEnabled: "régua",
   channel: "canal",
   crmAccountId: "conta da Synkronos",
@@ -101,6 +103,8 @@ const FIELD_LABELS: Record<string, string> = {
   professionalId: "profissional",
   professionals: "quem atende",
   reason: "motivo",
+  reativacao: "reativação",
+  reincidentes: "quem falta sempre",
   requireTwoFactor: "exigir 2FA",
   revokedAt: "desligamento",
   role: "papel",
@@ -120,7 +124,7 @@ export function auditFieldsLabel(fields: readonly string[]) {
   return [...new Set(fields.map((field) => FIELD_LABELS[field] ?? field))].join(", ");
 }
 
-export const AUDIT_AREAS = ["agenda", "pacientes", "regua", "tipos", "usuarios", "integracoes", "consultorio"] as const;
+export const AUDIT_AREAS = ["agenda", "pacientes", "regua", "tipos", "relatorios", "usuarios", "integracoes", "consultorio"] as const;
 export type AuditArea = (typeof AUDIT_AREAS)[number];
 
 export const AUDIT_AREA_LABELS: Record<AuditArea, string> = {
@@ -128,6 +132,7 @@ export const AUDIT_AREA_LABELS: Record<AuditArea, string> = {
   pacientes: "Pacientes",
   regua: "Régua",
   tipos: "Tipos de atendimento",
+  relatorios: "Relatórios",
   usuarios: "Usuários e profissionais",
   integracoes: "Integrações",
   consultorio: "Unidades e horários",
@@ -138,6 +143,7 @@ export const AUDIT_AREA_PREFIXES: Record<AuditArea, readonly string[]> = {
   pacientes: ["patient.", "contact_consent."],
   regua: ["cadence.", "dispatch.", "practice.send_window"],
   tipos: ["appointment_type."],
+  relatorios: ["report."],
   usuarios: ["invitation.", "membership.", "organization_admin.", "professional.created", "professional.updated", "professional.location", "professional.deactivated", "professional.reactivated"],
   integracoes: ["whatsapp_instance.", "crm.", "google_link.", "professional.google", "practice.two_factor"],
   consultorio: ["practice.created", "practice.renamed", "organization.renamed", "location.", "working_hours.", "schedule_exception."],

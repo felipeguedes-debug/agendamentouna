@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { UrlPanel } from "@/components/url-panel";
 import { MANUAL_CONSENT_CHANNELS, type ManualConsentChannel } from "@/lib/domain/consent";
 import { CONSENT_CHANNEL_LABELS } from "@/lib/domain/labels";
+import { EARLIEST_BIRTH_DATE } from "@/lib/patients/birth-date";
 import { createPatientAction } from "../../agendamentos/actions";
 
 /**
@@ -22,6 +23,7 @@ export function AddPatientPanel({ practiceId, closeHref }: { practiceId: string;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [insurance, setInsurance] = useState("Particular");
+  const [birthDate, setBirthDate] = useState("");
   const [consents, setConsents] = useState(false);
   const [channel, setChannel] = useState<ManualConsentChannel>("WHATSAPP");
   const [error, setError] = useState<string>();
@@ -31,7 +33,7 @@ export function AddPatientPanel({ practiceId, closeHref }: { practiceId: string;
 
   const save = (then: (patientId: string) => string) =>
     startTransition(async () => {
-      const result = await createPatientAction(practiceId, { name, phone, insurance, consentChannel: consents ? channel : null });
+      const result = await createPatientAction(practiceId, { name, phone, insurance, birthDate, consentChannel: consents ? channel : null });
       setError(result.error);
       setExisting(result.existing);
       if (result.patient) router.push(then(result.patient.id));
@@ -80,6 +82,10 @@ export function AddPatientPanel({ practiceId, closeHref }: { practiceId: string;
       <div className="space-y-1.5">
         <Label htmlFor="add-patient-insurance">Convênio</Label>
         <Input id="add-patient-insurance" value={insurance} onChange={(event) => setInsurance(event.target.value)} maxLength={80} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="add-patient-birth-date">Data de nascimento (opcional)</Label>
+        <Input id="add-patient-birth-date" type="date" min={EARLIEST_BIRTH_DATE} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} className="max-w-48" />
       </div>
       <fieldset className="flex flex-col gap-3 rounded-[10px] border border-border p-3.5">
         <legend className="px-1.5 text-[13px] font-medium text-[#3A4542]">Lembretes</legend>

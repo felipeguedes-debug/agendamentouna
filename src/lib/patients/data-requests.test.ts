@@ -32,7 +32,7 @@ afterAll(async () => {
 /** A patient with a completed and a canceled appointment, consent, history reasons and a dispatch. */
 async function patientWithHistory(name: string, phone: string) {
   const { db, practiceId } = fixture;
-  const patient = await db.patient.create({ data: { practiceId, name, phone, insurance: "Unimed", notes: "Prefere manhã" } });
+  const patient = await db.patient.create({ data: { practiceId, name, phone, insurance: "Unimed", notes: "Prefere manhã", birthDate: new Date("1980-03-05T00:00:00Z") } });
   const book = (startsAt: string, status: "COMPLETED" | "CANCELED_BY_PATIENT", professionalId: string) =>
     db.appointment.create({
       data: {
@@ -94,7 +94,7 @@ describe("exportPatientData", () => {
     expect(data).toMatchObject({
       geradoEm: "2026-10-28T15:00:00.000Z",
       conta: "Consultório Titular",
-      paciente: { id: patient.id, nome: "Helena Exporta", celular: "(85) 98111-0001", convenio: "Unimed", observacoes: "Prefere manhã", excluidoEm: null },
+      paciente: { id: patient.id, nome: "Helena Exporta", celular: "(85) 98111-0001", convenio: "Unimed", dataNascimento: "1980-03-05", observacoes: "Prefere manhã", excluidoEm: null },
       consentimentos: [{ situacao: "Aceita", canal: "Presencial", registradoEm: "2026-03-01T12:00:00.000Z" }],
     });
     expect(data.agendamentos.map((row) => row.status)).toEqual(["Cancelado pelo paciente", "Atendido"]);
@@ -144,7 +144,7 @@ describe("erasePatient (D-28)", () => {
     await erasePatient(manager, { patientId: patient.id, confirmation: " excluir " });
 
     const stored = await fixture.db.patient.findUniqueOrThrow({ where: { id: patient.id } });
-    expect(stored).toMatchObject({ name: "Paciente excluído", phone: null, insurance: null, notes: null, searchName: "paciente excluido" });
+    expect(stored).toMatchObject({ name: "Paciente excluído", phone: null, insurance: null, notes: null, birthDate: null, birthdayKey: null, searchName: "paciente excluido" });
     expect(stored.anonymizedAt).toBeInstanceOf(Date);
 
     const appointments = await fixture.db.appointment.findMany({ where: { patientId: patient.id }, orderBy: { startsAt: "asc" } });
@@ -170,6 +170,7 @@ describe("erasePatient (D-28)", () => {
         "phone",
         "insurance",
         "notes",
+        "birthDate",
         "appointments.insurance",
         "appointments.internalNote",
         "statusChanges.reason",

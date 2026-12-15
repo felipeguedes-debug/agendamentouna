@@ -80,7 +80,7 @@ Em **Unidades e horários › Horários e exceções**, escolha o profissional n
 
 Folgas, férias e feriados entram em **Exceções**, como dias inteiros, com o motivo e a unidade. Uma exceção pode valer para todos os profissionais de uma vez. Para poucas horas, use Bloquear na agenda.
 
-O horário não impede agendar fora dele: ele mostra as horas livres no Novo agendamento e entra na taxa de ocupação dos Indicadores.
+O horário não impede agendar fora dele: ele mostra as horas livres no Novo agendamento e entra na taxa de ocupação, em Relatórios › Indicadores.
 
 **Pronto quando:** o Novo agendamento de cada profissional mostra as horas livres esperadas.
 
@@ -168,7 +168,7 @@ As etiquetas "Agenda: ..." são saída do sistema e não fazem nada se aplicadas
 
 **Pacientes › Importar.** Baixe os modelos na própria tela e importe nesta ordem:
 
-1. **Pacientes** (`nome;celular;convenio;observacoes;consentimento_whatsapp`). O celular identifica o paciente: quem já existe não é duplicado. Sem `sim` no consentimento, o paciente fica fora da régua até ser marcado na ficha.
+1. **Pacientes** (`nome;celular;convenio;observacoes;consentimento_whatsapp;data_nascimento`). O celular identifica o paciente: quem já existe não é duplicado nem alterado. Sem `sim` no consentimento, o paciente fica fora da régua até ser marcado na ficha. A data de nascimento (DD/MM/AAAA) é opcional e alimenta o relatório de Aniversariantes (D-114).
 2. **Agenda** (`data;hora;profissional;unidade;tipo;paciente;celular;...`). Profissional, unidade e tipo têm de estar escritos como no cadastro. Reenviar a mesma planilha não duplica.
 
 Linhas com erro não entram e voltam num relatório, que não fica guardado: corrija e reenvie só essas.
@@ -207,7 +207,8 @@ Ao terminar, cancele os agendamentos e faça a exclusão do titular do paciente 
 
 - **Pendências,** todo dia: os Sem confirmação para ligar, as respostas, as mudanças do Google e os atendimentos sem baixa (D-84).
 - **Configurações › Consultório › Saúde da operação:** entrega do WhatsApp, motivos do que não saiu, instâncias desconectadas e falhas do Google e do CRM (D-101).
-- **Indicadores:** taxa de falta, confirmação automática, ocupação e valor previsto e realizado, por conta; o admin vê o consolidado da organização (D-74).
+- **Relatórios › Indicadores:** taxa de falta, confirmação automática, ocupação e valor previsto e realizado, por conta; o admin vê o consolidado da organização (D-74).
+- **Relatórios:** Faturamento, Pacientes, Faltas, Aniversariantes e Reativação. A secretária vê todos menos Faturamento; o profissional, o faturamento e as faltas dele. Só gestor e admin baixam a planilha, e cada download fica na trilha (D-113).
 - **Trilha de auditoria:** quem fez o quê na conta, com os nomes dos campos e nunca os valores (D-87).
 - O operador acompanha todas as organizações com `npm run operador:saude -- --dias 7`, com as variáveis de produção.
 
@@ -229,4 +230,4 @@ Ao terminar, cancele os agendamentos e faça a exclusão do titular do paciente 
 | 12 | Importação | Secretária ou gestor | Pacientes › Importar |
 | 13 | App do profissional | Profissional | Celular |
 | 14 | Teste de ponta a ponta | Gestor | Agenda, Google, WhatsApp |
-| 15 | Acompanhamento | Gestor, secretária e operador | Pendências, Saúde, Indicadores |
+| 15 | Acompanhamento | Gestor, secretária e operador | Pendências, Saúde, Relatórios |

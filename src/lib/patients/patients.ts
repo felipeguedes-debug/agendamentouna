@@ -2,8 +2,11 @@ import type { PracticeContext } from "@/lib/auth/access";
 import { can, type Permission } from "@/lib/auth/permissions";
 import { isUuid } from "@/lib/db";
 import { AgendaError } from "@/lib/agenda/errors";
+import { agendaTimeZone } from "@/lib/agenda/time-zone";
 import { OPEN_STATUSES } from "@/lib/appointments/status";
 import { markPatientsForCrmSync, requestCrmSync } from "@/lib/crm/queue";
+import { todayIn } from "@/lib/dates/zoned";
+import { birthDateFromDb, birthDateToDb, parseBirthDate } from "./birth-date";
 import { consentHistory, consentStateOf, isManualConsentChannel, latestConsents, type ConsentState, type ManualConsentChannel } from "./consent";
 import { formatPhone, normalizePhone, phoneDigits } from "./phone";
 
@@ -57,6 +60,21 @@ async function lastVisits({ db }: PracticeContext, ids: string[]) {
   return new Map(rows.map((row) => [row.patientId, row._max.startsAt]));
 }
 
+/** What the lists of patients show beside each one: consent, last visit and the next appointment that still holds. */
+export async function patientActivity(context: PracticeContext, ids: string[], now: Date) {
+  const [visits, next, consents] = await Promise.all([
+    lastVisits(context, ids),
+    context.db.appointment.groupBy({
+      by: ["patientId"],
+      where: { patientId: { in: ids }, status: { in: [...OPEN_STATUSES] }, startsAt: { gte: now } },
+      _min: { startsAt: true },
+    }),
+    latestConsents(context, ids),
+  ]);
+  const nextByPatient = new Map(next.map((row) => [row.patientId, row._min.startsAt]));
+  return (id: string) => ({ consent: consents.get(id) ?? ("unknown" as const), lastVisitAt: visits.get(id) ?? null, nextAppointmentAt: nextByPatient.get(id) ?? null });
+}
+
 async function toOptions(context: PracticeContext, patients: { id: string; name: string; phone: string | null; insurance: string | null }[]) {
   const ids = patients.map((patient) => patient.id);
   if (ids.length === 0) return [];
@@ -94,9 +112,17 @@ export async function searchPatients(context: PracticeContext, term: string, lim
   return toOptions(context, patients);
 }
 
+/** Optional (D-114); what "today" is comes from the agenda's time zone (D-41). */
+async function typedBirthDate({ db }: PracticeContext, text: string, now: Date) {
+  const birthDate = parseBirthDate(text, todayIn(await agendaTimeZone(db), now));
+  if (birthDate === "invalid") throw new AgendaError("invalid_birth_date", "Invalid date of birth");
+  return birthDateToDb(birthDate);
+}
+
 export async function createPatientQuick(
   context: PracticeContext,
-  input: { name: string; phone: string; insurance?: string | null; consentChannel?: ManualConsentChannel | null },
+  input: { name: string; phone: string; insurance?: string | null; birthDate?: string | null; consentChannel?: ManualConsentChannel | null },
+  now = new Date(),
 ): Promise<PatientOption> {
   assertCan(context, "appointments:manage");
   const name = input.name.trim().replace(/\s+/g, " ");
@@ -105,6 +131,7 @@ export async function createPatientQuick(
   if (name.length > MAX_NAME || insurance.length > MAX_INSURANCE) throw new AgendaError("invalid_text", "Text too long");
   const phone = normalizePhone(input.phone);
   if (!phone) throw new AgendaError("invalid_phone", "Invalid phone");
+  const birthDate = await typedBirthDate(context, input.birthDate ?? "", now);
   // Consent collected at registration (PRD 6, rule 1; D-47); without it nothing is recorded.
   const channel = input.consentChannel ?? null;
   if (channel !== null && !isManualConsentChannel(channel)) throw new AgendaError("invalid_channel", "Invalid consent channel");
@@ -124,7 +151,7 @@ export async function createPatientQuick(
   });
   const patient = await db
     .$transaction(async (tx) => {
-      const created = await tx.patient.create({ data: { practiceId: access.practiceId, name, phone, insurance } });
+      const created = await tx.patient.create({ data: { practiceId: access.practiceId, name, phone, insurance, birthDate } });
       await tx.auditEvent.create({ data: audit("patient.created", "Patient", created.id, []) });
       if (channel) {
         const consent = await tx.contactConsent.create({
@@ -172,6 +199,22 @@ export async function updatePatientPhone(context: PracticeContext, input: { pati
   await requestCrmSync(access.practiceId, db);
 }
 
+/** The patient's date of birth, or none (D-114). It stays here: neither SynkronosCRM nor Google gets it. */
+export async function updatePatientBirthDate(context: PracticeContext, input: { patientId: string; birthDate: string }, now = new Date()) {
+  assertCan(context, "appointments:manage");
+  const { user, access, db } = context;
+  const patient = isUuid(input.patientId) ? await db.patient.findFirst({ where: { id: input.patientId, anonymizedAt: null }, select: { id: true, birthDate: true } }) : null;
+  if (!patient) throw new AgendaError("patient_unavailable", "Patient not found");
+  const birthDate = await typedBirthDate(context, input.birthDate, now);
+  if (birthDate?.getTime() === patient.birthDate?.getTime()) return;
+  await db.$transaction(async (tx) => {
+    await tx.patient.update({ where: { id: patient.id }, data: { birthDate } });
+    await tx.auditEvent.create({
+      data: { practiceId: access.practiceId, actorType: "USER", actorUserId: user.id, action: "patient.updated", entityType: "Patient", entityId: patient.id, changedFields: ["birthDate"] },
+    });
+  });
+}
+
 export type PatientListItem = {
   id: string;
   name: string;
@@ -198,26 +241,14 @@ export async function listPatients(context: PracticeContext, input: { term?: str
     take: PATIENTS_PAGE_SIZE,
     select: { id: true, name: true, phone: true, insurance: true },
   });
-  const ids = patients.map((patient) => patient.id);
-  const [visits, next, consents] = await Promise.all([
-    lastVisits(context, ids),
-    db.appointment.groupBy({
-      by: ["patientId"],
-      where: { patientId: { in: ids }, status: { in: [...OPEN_STATUSES] }, startsAt: { gte: now } },
-      _min: { startsAt: true },
-    }),
-    latestConsents(context, ids),
-  ]);
-  const nextByPatient = new Map(next.map((row) => [row.patientId, row._min.startsAt]));
+  const activity = await patientActivity(context, patients.map((patient) => patient.id), now);
   const items = patients.map(
     (patient): PatientListItem => ({
       id: patient.id,
       name: patient.name,
       phone: formatPhone(patient.phone),
       insurance: patient.insurance ?? DEFAULT_INSURANCE,
-      consent: consents.get(patient.id) ?? "unknown",
-      lastVisitAt: visits.get(patient.id) ?? null,
-      nextAppointmentAt: nextByPatient.get(patient.id) ?? null,
+      ...activity(patient.id),
     }),
   );
   return { items, total, page, pages, pageSize: PATIENTS_PAGE_SIZE };
@@ -250,6 +281,7 @@ export async function getPatientDetail(context: PracticeContext, patientId: stri
     phone: formatPhone(patient.phone),
     insurance: patient.anonymizedAt ? null : (patient.insurance ?? DEFAULT_INSURANCE),
     notes: patient.notes,
+    birthDate: birthDateFromDb(patient.birthDate),
     createdAt: patient.createdAt,
     anonymizedAt: patient.anonymizedAt,
     consent: consentStateOf(history[0]),

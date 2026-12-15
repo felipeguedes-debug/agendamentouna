@@ -18,6 +18,7 @@ import { CONSENT_CHANNEL_LABELS, LEAD_SOURCE_LABELS } from "@/lib/domain/labels"
 import { formatCents } from "@/lib/domain/money";
 import { daySlots } from "@/lib/agenda/slots";
 import { firstName } from "@/lib/google/rules";
+import { EARLIEST_BIRTH_DATE } from "@/lib/patients/birth-date";
 import type { PatientOption } from "@/lib/patients/patients";
 import { cn } from "@/lib/utils";
 import {
@@ -396,7 +397,7 @@ function PatientPicker({
   );
 }
 
-/** Quick registration inline (D-22): name, phone, insurance and the contact consent, when collected (D-47). */
+/** Quick registration inline (D-22): name, phone, insurance, the date of birth (D-114) and the contact consent, when collected (D-47). */
 function QuickPatientForm({
   practiceId,
   term,
@@ -412,6 +413,7 @@ function QuickPatientForm({
   const [name, setName] = useState(typedPhone ? "" : term.trim());
   const [phone, setPhone] = useState(typedPhone ? term.trim() : "");
   const [insurance, setInsurance] = useState("Particular");
+  const [birthDate, setBirthDate] = useState("");
   const [consents, setConsents] = useState(false);
   const [channel, setChannel] = useState<ManualConsentChannel>("WHATSAPP");
   const [error, setError] = useState<string>();
@@ -420,7 +422,7 @@ function QuickPatientForm({
 
   function submit() {
     startTransition(async () => {
-      const result = await createPatientAction(practiceId, { name, phone, insurance, consentChannel: consents ? channel : null });
+      const result = await createPatientAction(practiceId, { name, phone, insurance, birthDate, consentChannel: consents ? channel : null });
       if (result.patient) onCreated(result.patient);
       setError(result.error);
       setExisting(result.existing);
@@ -454,6 +456,10 @@ function QuickPatientForm({
       <div className="space-y-1.5">
         <Label htmlFor="new-patient-insurance">Convênio do paciente</Label>
         <Input id="new-patient-insurance" value={insurance} onChange={(event) => setInsurance(event.target.value)} maxLength={80} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="new-patient-birth-date">Nascimento (opcional)</Label>
+        <Input id="new-patient-birth-date" type="date" min={EARLIEST_BIRTH_DATE} value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-3">
         <label className="inline-flex items-center gap-2 text-sm text-[#3A4542]">

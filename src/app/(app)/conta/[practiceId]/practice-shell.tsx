@@ -27,7 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
   agenda: CalendarCheck,
   pendencias: Inbox,
   pacientes: Users,
-  indicadores: BarChart3,
+  relatorios: BarChart3,
 };
 
 function iconOf(segment: string | null) {
@@ -293,7 +293,7 @@ export function SideMenu({ practiceId, main, settings }: { practiceId: string; m
 /** The phone's menu: the daily work plus "Mais", in place of the links stacked on top (D-81). */
 export function BottomNav({ practiceId, main }: { practiceId: string; main: MenuEntry[] }) {
   const segment = activeSegment(useSelectedLayoutSegment());
-  const phoneEntries = main.filter((entry) => entry.segment !== "indicadores");
+  const phoneEntries = main.filter((entry) => entry.segment !== "relatorios");
   const item = "relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11.5px] font-medium text-[#3A4542]";
   const on = "bg-accent font-semibold text-accent-foreground";
 

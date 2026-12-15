@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { E2E_PASSWORD, PWA_MANAGER_EMAIL, PWA_SECRETARY_EMAIL } from "./data";
+import { E2E_PASSWORD, fortalezaDay, PWA_MANAGER_EMAIL, PWA_PAST_PATIENT, PWA_PROFESSIONAL_NAME, PWA_SECRETARY_EMAIL } from "./data";
 
 // Block 8 (PRD 8, D-74, D-75): the panel in a real browser. The practice of e2e/prepare-database.ts
 // has, three days ago, 3 Atendido, 1 Faltou and 1 Sem baixa: 1 ÷ (3 + 1) = 25%. Its other
-// numbers are counted by hand in src/lib/indicators/seed.test.ts.
+// numbers are counted by hand in src/lib/indicators/seed.test.ts. The other tabs of Relatórios
+// (D-113) read the same five appointments, at R$ 200 each.
 
 const shown = (locator: Locator) => locator.filter({ visible: true });
 
@@ -26,7 +28,8 @@ async function signIn(page: Page, email: string) {
 
 test("the manager reads the indicators, with Sem baixa apart and no number for what was not measured", async ({ page }) => {
   await signIn(page, PWA_MANAGER_EMAIL);
-  await page.getByRole("link", { name: "Indicadores", exact: true }).click();
+  await page.getByRole("navigation", { name: "Menu principal" }).getByRole("link", { name: "Relatórios" }).click();
+  await expect(page).toHaveURL(/\/indicadores$/);
   await expect(page.getByRole("heading", { name: "Indicadores", level: 1 })).toBeVisible();
 
   await page.getByRole("link", { name: "7 dias" }).click();
@@ -47,9 +50,45 @@ test("the manager reads the indicators, with Sem baixa apart and no number for w
   }
 });
 
-test("the secretary has no such screen (403), and no menu entry for it", async ({ page }) => {
+test("the manager reads the month's billing and downloads it, which the audit trail keeps", async ({ page }) => {
+  const practicePath = await signIn(page, PWA_MANAGER_EMAIL);
+  await page.goto(`${practicePath}/relatorios/faturamento?mes=${fortalezaDay(-3).slice(0, 7)}`);
+  // 3 Atendido at R$ 200; the one without closing is apart.
+  const professional = page.getByTestId("billing-row").filter({ hasText: PWA_PROFESSIONAL_NAME });
+  await expect(professional.getByRole("cell").nth(2)).toHaveText(/R\$\s600/);
+  await expect(professional.getByRole("cell").nth(3)).toHaveText(/R\$\s200/);
+
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Baixar planilha" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^relatorio-faturamento-.*\.csv$/);
+  expect(readFileSync(await download.path(), "utf8")).toContain(`Profissional;${PWA_PROFESSIONAL_NAME};`);
+
+  await page.goto(`${practicePath}/auditoria?area=relatorios`);
+  await expect(page.getByText("Baixou a planilha de um relatório")).toBeVisible();
+});
+
+test("the secretary has the patients' reports, with the birthday she records, and neither billing nor spreadsheets", async ({ page }) => {
   const practicePath = await signIn(page, PWA_SECRETARY_EMAIL);
-  await expect(page.getByRole("link", { name: "Indicadores", exact: true })).toHaveCount(0);
-  const response = await page.goto(`${practicePath}/indicadores`);
-  expect(response?.status()).toBe(403);
+  await page.getByRole("navigation", { name: "Menu principal" }).getByRole("link", { name: "Relatórios" }).click();
+  await expect(page).toHaveURL(/\/relatorios\/pacientes$/);
+  const tabs = page.getByRole("navigation", { name: "Relatórios" });
+  await expect(tabs.getByRole("link")).toHaveText(["Pacientes", "Faltas", "Aniversariantes", "Reativação"]);
+
+  // 1992 is a leap year, so any day of today exists in it.
+  await page.goto(`${practicePath}/pacientes`);
+  await page.getByRole("link", { name: PWA_PAST_PATIENT.name }).click();
+  await page.getByLabel("Data de nascimento (opcional)").fill(`1992-${fortalezaDay(0).slice(5)}`);
+  await page.getByRole("button", { name: "Salvar data" }).click();
+  await expect(page.getByText(/nascimento \d{2}\/\d{2}\/1992/)).toBeVisible();
+
+  await page.goto(`${practicePath}/relatorios/aniversariantes?quando=hoje`);
+  await expect(page.getByTestId("birthday-row")).toHaveCount(1);
+  await expect(page.getByTestId("birthday-row")).toContainText(PWA_PAST_PATIENT.name);
+  await expect(page.getByRole("button", { name: "Baixar planilha" })).toHaveCount(0);
+
+  for (const screen of ["indicadores", "relatorios/faturamento"]) {
+    const response = await page.goto(`${practicePath}/${screen}`);
+    expect(response?.status(), screen).toBe(403);
+  }
 });

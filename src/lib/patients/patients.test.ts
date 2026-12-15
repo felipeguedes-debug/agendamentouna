@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { contextAs, createAgendaFixture, type AgendaFixture } from "../../../tests/helpers/practice";
-import { createPatientQuick, getPatientDetail, listPatients, searchPatients, updatePatientPhone } from "./patients";
+import { createPatientQuick, getPatientDetail, listPatients, searchPatients, updatePatientBirthDate, updatePatientPhone } from "./patients";
 
 // Patient search and quick registration in the booking form (D-22, D-45).
 
@@ -277,5 +277,59 @@ describe("updatePatientPhone", () => {
     const stranger = await createAgendaFixture("Outro Consultório Celular");
     const secretary = await contextAs(stranger, "SECRETARY");
     await expect(updatePatientPhone(secretary, { patientId: fixture.patient.id, phone: "85 96666-5555" })).rejects.toMatchObject({ code: "patient_unavailable" });
+  });
+});
+
+describe("date of birth (D-114)", () => {
+  const NOW = new Date("2026-12-15T15:00:00Z");
+
+  it("enters at registration, optional, with the month and day the database keeps", async () => {
+    const fixture = await createAgendaFixture("Consultório Nascimento");
+    const secretary = await contextAs(fixture, "SECRETARY");
+    const { id } = await createPatientQuick(secretary, { name: "Nara Nasceu", phone: "85 98111-2201", birthDate: "1980-03-05" }, NOW);
+    const stored = await fixture.db.patient.findUniqueOrThrow({ where: { id } });
+    expect(stored.birthDate?.toISOString()).toBe("1980-03-05T00:00:00.000Z");
+    expect(stored.birthdayKey).toBe(305);
+    expect((await getPatientDetail(secretary, id))?.birthDate).toBe("1980-03-05");
+
+    const without = await createPatientQuick(secretary, { name: "Otto Sem Data", phone: "85 98111-2202", birthDate: "" }, NOW);
+    expect(await fixture.db.patient.findUniqueOrThrow({ where: { id: without.id } })).toMatchObject({ birthDate: null, birthdayKey: null });
+    await expect(createPatientQuick(secretary, { name: "Vera Futura", phone: "85 98111-2203", birthDate: "2027-01-01" }, NOW)).rejects.toMatchObject({ code: "invalid_birth_date" });
+    expect(await fixture.db.patient.count({ where: { name: "Vera Futura" } })).toBe(0);
+  });
+
+  it("changes on the patient's page, auditing only the field name, and can be cleared", async () => {
+    const fixture = await createAgendaFixture("Consultório Nascimento Ficha");
+    const secretary = await contextAs(fixture, "SECRETARY");
+    const { patient, db } = fixture;
+    await updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "29/02/2000" }, NOW);
+    expect(await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).toMatchObject({ birthdayKey: 229 });
+    const event = await db.auditEvent.findFirstOrThrow({ where: { entityId: patient.id, action: "patient.updated" } });
+    expect(event.changedFields).toEqual(["birthDate"]);
+    expect(JSON.stringify(event)).not.toContain("2000");
+
+    // The same date again changes nothing and leaves no event.
+    await updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "2000-02-29" }, NOW);
+    expect(await db.auditEvent.count({ where: { entityId: patient.id, action: "patient.updated" } })).toBe(1);
+    await updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "" }, NOW);
+    expect(await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).toMatchObject({ birthDate: null, birthdayKey: null });
+
+    await expect(updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "1850-01-01" }, NOW)).rejects.toMatchObject({ code: "invalid_birth_date" });
+    await db.patient.update({ where: { id: patient.id }, data: { anonymizedAt: NOW } });
+    await expect(updatePatientBirthDate(secretary, { patientId: patient.id, birthDate: "1980-03-05" }, NOW)).rejects.toMatchObject({ code: "patient_unavailable" });
+  });
+
+  it("is for who books, inside the practice", async () => {
+    const fixture = await createAgendaFixture("Consultório Nascimento Papéis");
+    const professional = await contextAs(fixture, "PROFESSIONAL");
+    await expect(updatePatientBirthDate(professional, { patientId: fixture.patient.id, birthDate: "1980-03-05" })).rejects.toMatchObject({ code: "not_allowed" });
+    const secretary = await contextAs(await createAgendaFixture("Outro Consultório Nascimento"), "SECRETARY");
+    await expect(updatePatientBirthDate(secretary, { patientId: fixture.patient.id, birthDate: "1980-03-05" })).rejects.toMatchObject({ code: "patient_unavailable" });
+  });
+
+  it("keeps the month and day right whoever writes them", async () => {
+    const { db, patient } = await createAgendaFixture("Consultório Nascimento Trigger");
+    await db.patient.update({ where: { id: patient.id }, data: { birthDate: new Date("1975-12-15T00:00:00Z"), birthdayKey: 1 } });
+    expect((await db.patient.findUniqueOrThrow({ where: { id: patient.id } })).birthdayKey).toBe(1215);
   });
 });

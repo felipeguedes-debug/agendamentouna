@@ -51,7 +51,11 @@ export const PERMISSIONS = [
   // Relatórios
   "reports:consolidated",
   "reports:practice",
-  "reports:day-week",
+  // D-113: what the agenda was worth; patients, no-shows, birthdays and who stopped
+  // coming; and the spreadsheets. "reports:own" is billing and no-shows of one's own.
+  "reports:billing",
+  "reports:agenda",
+  "reports:export",
   "reports:own",
   // Not in the table (D-40): account settings (D-23) and the audit trail (PRD 3, req. 4).
   "practice-settings:edit",
@@ -74,7 +78,7 @@ const SECRETARY: readonly Permission[] = [
   "appointment-types:view",
   "dispatch:manual",
   "dispatch-log:view",
-  "reports:day-week",
+  "reports:agenda",
 ];
 
 const PRACTICE_MANAGER: readonly Permission[] = [
@@ -89,6 +93,8 @@ const PRACTICE_MANAGER: readonly Permission[] = [
   "users:invite",
   "google:send-link",
   "reports:practice",
+  "reports:billing",
+  "reports:export",
   "practice-settings:edit",
   "audit:view",
 ];

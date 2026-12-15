@@ -16,6 +16,7 @@ import {
 import { formatCents } from "@/lib/domain/money";
 import { requestCrmSync } from "@/lib/crm/queue";
 import { markForGoogleSync, requestGoogleSync } from "@/lib/google/queue";
+import { birthDateFromDb } from "./birth-date";
 import { formatPhone } from "./phone";
 
 /**
@@ -27,7 +28,7 @@ import { formatPhone } from "./phone";
  *   and Google. Names of staff who changed a status stay out: they are the
  *   staff's data, not the patient's.
  * - Erasure: pseudonymization. The patient becomes "Paciente excluído" without
- *   phone, insurance or notes; the appointments stay for the indicators, without
+ *   phone, insurance, notes or date of birth; the appointments stay for the indicators, without
  *   the free texts that may carry personal data; consent rows and the audit trail
  *   stay as they are, since they hold ids and field names only. The patient's
  *   events in Google are marked for export, which writes them without the first
@@ -45,6 +46,8 @@ const ERASED_FIELDS = [
   "phone",
   "insurance",
   "notes",
+  // With it goes birthdayKey, kept by the database from it (D-114).
+  "birthDate",
   "appointments.insurance",
   "appointments.internalNote",
   "statusChanges.reason",
@@ -96,6 +99,7 @@ export async function exportPatientData(context: PracticeContext, patientId: str
       nome: patient.name,
       celular: formatPhone(patient.phone) || null,
       convenio: patient.insurance,
+      dataNascimento: birthDateFromDb(patient.birthDate),
       observacoes: patient.notes,
       contatoNaSynkronos: patient.crmContactId,
       cadastradoEm: patient.createdAt.toISOString(),
@@ -176,6 +180,7 @@ export async function erasePatient(context: PracticeContext, input: { patientId:
         phone: null,
         insurance: null,
         notes: null,
+        birthDate: null,
         anonymizedAt: now,
         crmSyncRequestedAt: null,
         crmSyncRetryAt: null,

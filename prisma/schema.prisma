@@ -728,6 +728,10 @@ model Patient {
   phone               String?
   insurance           String?   @default("Particular")
   notes               String?
+  // Optional (D-114). birthdayKey is its month and day (1215), kept by the
+  // patient_birthday_key trigger for the birthdays report. Never written by the application.
+  birthDate           DateTime? @db.Date
+  birthdayKey         Int?      @db.SmallInt
   // lower(unaccent(name)), kept by the patient_search_name trigger for the
   // accent-insensitive search (D-45). Never written by the application.
   searchName          String    @default("")
@@ -752,6 +756,7 @@ model Patient {
   @@unique([practiceId, phone])
   @@index([practiceId, name])
   @@index([practiceId, searchName])
+  @@index([practiceId, birthdayKey])
   @@index([crmSyncRequestedAt])
   @@index([crmEraseRequestedAt])
 }

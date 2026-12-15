@@ -34,7 +34,7 @@ export async function searchPatientsAction(practiceId: string, term: string): Pr
 
 export async function createPatientAction(
   practiceId: string,
-  input: { name: string; phone: string; insurance: string; consentChannel: string | null },
+  input: { name: string; phone: string; insurance: string; birthDate: string; consentChannel: string | null },
 ): Promise<{ patient?: PatientOption; error?: string; existing?: { id: string; name: string } }> {
   const context = await requirePracticePermission(practiceId, BOOKING);
   const { consentChannel } = input;

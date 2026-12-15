@@ -37,12 +37,13 @@ export default function PrivacyPage() {
       <Section title="Que dados são tratados">
         <ul className="list-disc space-y-1 pl-5">
           <li>Da equipe: nome, e-mail, senha guardada com hash forte, verificação em duas etapas e as ações registradas na trilha de auditoria.</li>
-          <li>Dos pacientes: nome, celular, convênio, observações, agendamentos e o registro do consentimento de contato. A existência de um atendimento já é dado sensível pela LGPD.</li>
+          <li>Dos pacientes: nome, celular, convênio, data de nascimento (opcional), observações, agendamentos e o registro do consentimento de contato. A existência de um atendimento já é dado sensível pela LGPD.</li>
         </ul>
       </Section>
 
       <Section title="Para que">
         <p>Para operar a agenda do consultório, por execução de contrato, com o exercício regular de direitos em contrato (art. 11, II, d, da LGPD) como hipótese correspondente para o dado sensível. Os lembretes por WhatsApp dependem do consentimento do paciente, que pode ser revogado respondendo PARAR ou pedindo ao consultório.</p>
+        <p>O consultório também usa esses dados na própria gestão: relatórios de faturamento, de faltas, de aniversariantes e de pacientes que deixaram de voltar. Nenhuma mensagem sai sozinha a partir deles.</p>
       </Section>
 
       <Section title="Dados do Google">

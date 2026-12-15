@@ -9,7 +9,7 @@ import { importPatients } from "@/lib/imports/patients-import";
 import type { ImportReport } from "@/lib/imports/sheet";
 import { isManualConsentChannel, recordConsent } from "@/lib/patients/consent";
 import { erasePatient, exportPatientData, type PatientExport } from "@/lib/patients/data-requests";
-import { searchPatients, updatePatientPhone } from "@/lib/patients/patients";
+import { searchPatients, updatePatientBirthDate, updatePatientPhone } from "@/lib/patients/patients";
 
 /**
  * Server Actions of the Pacientes screens (D-47 to D-50). Each one checks access
@@ -48,6 +48,17 @@ export async function updatePatientPhoneAction(practiceId: string, patientId: st
   const context = await requirePracticePermission(practiceId, "appointments:manage");
   try {
     await updatePatientPhone(context, { patientId, phone: String(formData.get("phone") ?? "") });
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return {};
+}
+
+export async function updatePatientBirthDateAction(practiceId: string, patientId: string, _state: ActionResult, formData: FormData): Promise<ActionResult> {
+  const context = await requirePracticePermission(practiceId, "appointments:manage");
+  try {
+    await updatePatientBirthDate(context, { patientId, birthDate: String(formData.get("birthDate") ?? "") });
   } catch (error) {
     return failure(error);
   }

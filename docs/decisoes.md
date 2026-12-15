@@ -136,6 +136,8 @@ D-01 a D-25 correspondem, na mesma ordem, aos pontos da revisão do PRD. D-26 e 
 | D-110 | Tipo de atendimento por profissional e unidade, e lista de profissionais sem os desativados | Decidida |
 | D-111 | O admin da organização cria conta pela tela | Decidida |
 | D-112 | Primeiros passos: a lista de cada papel no primeiro acesso | Decidida |
+| D-113 | Relatórios: faturamento, pacientes, faltas, aniversariantes e reativação | Decidida |
+| D-114 | Data de nascimento do paciente | Decidida |
 
 ### D-01 · Login com Google separado do vínculo da agenda
 
@@ -1585,4 +1587,32 @@ Decisões tomadas para deixar o código publicável na Vercel com Supabase. Nada
   - **Diálogo no layout,** e não painel na URL (D-83): ele aparece sobre qualquer tela da conta e não tem dado que precise de 404. A lista só é lida enquanto a pessoa não fechou; depois, ao reabrir.
 - **e2e:** as pessoas do `prepare-database` começam com a lista fechada. O fluxo da primeira conta confere que ela abre para o admin novo, fecha e não volta.
 - **No PRD:** seção 3 (requisito 3) e seção 11 (Primeiros passos).
+
+### D-113 · Relatórios: faturamento, pacientes, faltas, aniversariantes e reativação
+
+- **Status:** Decidida em 15/12/2026, a pedido de Felipe Guedes, que escolheu os quatro relatórios, quem vê cada um e o download só para gestor e admin.
+- **Problema:** o painel de Indicadores (D-74) mede a operação, mas a gestão do consultório pede listas e cortes que ele não tem: quanto a agenda faturou e de onde veio, quem sumiu, quem faz aniversário, quem falta sempre.
+- **Decisão** (`src/lib/reports`, telas em `src/app/(app)/conta/[practiceId]/relatorios`):
+  - **Menu:** o item Indicadores vira **Relatórios**, com abas: Indicadores (o painel de antes, no mesmo endereço), Faturamento, Pacientes, Faltas, Aniversariantes e Reativação. Cada papel vê só as abas que pode.
+  - **Faturamento** (mês a mês): valor previsto, realizado e Sem baixa com as definições da D-13, atendidos e ticket médio, por profissional, tipo, convênio, unidade e origem, e os últimos 12 meses. É o valor da agenda: o sistema não registra pagamento, forma de pagamento nem recebimento, e a tela diz isso.
+  - **Pacientes** (mês a mês): cadastrados, ativos (com um Atendido nos 12 meses até o fim do mês escolhido) e novos. Novo é quem tem no mês o primeiro agendamento, sem contar cancelado nem reagendado; a origem e o convênio são os desse agendamento. Novos por origem e por convênio, e a lista dos novos.
+  - **Faltas** (mês a mês): taxa de falta da D-13, Sem baixa à parte, cancelados pelo paciente e reagendados; por dia da semana, horário, profissional e tipo, no fuso da unidade de cada agendamento. Quem falta sempre: duas faltas ou mais nos 12 meses até hoje, com o próximo agendamento.
+  - **Aniversariantes:** hoje, nos próximos 7 dias ou no mês, com a idade que a pessoa faz, a última consulta e o próximo agendamento. Depende da D-114.
+  - **Reativação:** quem teve um Atendido, não volta há 3, 6 ou 12 meses e não tem nada marcado, do que sumiu há menos tempo para o que sumiu há mais. O filtro por profissional mostra quem já foi atendido por ele. É lista para contato manual: nenhuma mensagem sai sozinha, porque o consentimento da régua é para lembrete de agendamento.
+  - **Quem vê:** gestor e admin, tudo. Secretária: Pacientes, Faltas, Aniversariantes e Reativação, sem Faturamento. Profissional: Faturamento e Faltas só dos próprios atendimentos, sem listas de pacientes, como na D-47. Permissões `reports:billing`, `reports:agenda` e `reports:export`; a `reports:day-week`, que nenhuma tela usava, sai.
+  - **Planilha:** gestor e admin baixam cada relatório em CSV, com o que a tela mostra e a lista inteira; quem falta sempre tem planilha própria. Cada download vai à trilha de auditoria, na área Relatórios (`report.exported`, com o nome do relatório). Célula que começa com `=`, `+`, `-` ou `@` sai com um apóstrofo na frente, para o Excel não a ler como fórmula.
+  - **Escala:** as contas saem dos agendamentos do período ou agrupadas no banco, nunca uma consulta por paciente, para aguentar os 50 mil cadastros da D-50. A tela mostra até 300 linhas de cada lista e diz quantas são; a planilha leva todas. Medido em 15/12/2026 com 50 mil pacientes e 150 mil agendamentos fictícios: cada leitura abaixo de 0,7 s, e a planilha de Reativação com 31 mil linhas em 3 a 4 s.
+- **Motivo:** PRD 4 (valor previsto e realizado) e 8 (indicadores), D-13, D-47, D-74.
+- **No PRD:** seção 3 (tabela de papéis, coluna Relatórios), seção 8 e seção 11 (Relatórios).
+
+### D-114 · Data de nascimento do paciente
+
+- **Status:** Decidida em 15/12/2026, junto com a D-113.
+- **Decisão:**
+  - `Patient.birthDate`, opcional, só a data. Entra pelo cadastro rápido, pela ficha do paciente e pela coluna `data_nascimento` do modelo de importação (DD/MM/AAAA). Data no futuro ou antes de 1900 é recusada; na importação, a linha vai para o relatório.
+  - `Patient.birthdayKey` (mês e dia, como 1215) é mantido por trigger do banco, como o `searchName`, para os aniversariantes sem ler todos os pacientes. O código nunca grava nele. Quem nasceu em 29 de fevereiro aparece em 28 de fevereiro nos anos que não são bissextos.
+  - É dado pessoal: entra na exportação do titular e sai na exclusão (D-28). A auditoria guarda só o nome do campo. Não vai para o Google, para a Synkronos nem para as mensagens.
+  - A importação não altera quem já está cadastrado (D-48): a data de um paciente antigo entra pela ficha.
+  - A política de privacidade passa a citar a data, e com a versão nova dela o aviso do login volta uma vez por aparelho (D-106).
+- **No PRD:** seção 3 (entidade Paciente) e seção 4.
 

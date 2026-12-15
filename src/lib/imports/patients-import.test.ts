@@ -72,6 +72,23 @@ describe("importPatients", () => {
     expect(await fixture.db.auditEvent.count({ where: { action: "patient.imported", actorUserId: manager.user.id } })).toBe(3);
   });
 
+  it("reads the date of birth and reports the ones that cannot be (D-114)", async () => {
+    const report = await importPatients(
+      manager,
+      csv(["nome;celular;data_nascimento", "Nina Data;85970005001;05/03/1980", "Olga Sem Data;85970005002;", "Pia Futuro;85970005003;01/01/2999", "Rui Torto;85970005004;31/02/1990"]),
+    );
+    expect(report).toMatchObject({ created: 2 });
+    expect(report.errors.map((error) => [error.line, error.messages])).toEqual([
+      [4, ["Data de nascimento inválida: 01/01/2999. Use dd/mm/aaaa."]],
+      [5, ["Data de nascimento inválida: 31/02/1990. Use dd/mm/aaaa."]],
+    ]);
+    const stored = await fixture.db.patient.findMany({ where: { phone: { in: ["+5585970005001", "+5585970005002"] } }, orderBy: { phone: "asc" }, select: { birthDate: true, birthdayKey: true } });
+    expect(stored).toEqual([
+      { birthDate: new Date("1980-03-05T00:00:00Z"), birthdayKey: 305 },
+      { birthDate: null, birthdayKey: null },
+    ]);
+  });
+
   it("is safe to run twice: the second run only finds existing patients", async () => {
     const file = csv(["Nome,Telefone", "Caio Duas Vezes,85970002001", "Dora Duas Vezes,85970002002"]);
     expect(await importPatients(manager, file)).toMatchObject({ created: 2, existing: 0, errors: [] });

@@ -41,6 +41,7 @@ export const ROW_ERROR = {
   phoneRequired: "Informe o celular.",
   invalidPhone: "Celular inválido: informe o DDD e o número.",
   duplicatePhone: (line: number) => `Celular repetido na planilha (linha ${line}).`,
+  invalidBirthDate: (value: string) => `Data de nascimento inválida: ${value}. Use dd/mm/aaaa.`,
   invalidConsent: "Consentimento de WhatsApp deve ser sim, não ou vazio.",
   textTooLong: (column: string) => `Texto longo demais na coluna ${column}.`,
   dateRequired: "Informe a data.",

@@ -26,7 +26,7 @@ async function signIn(page: Page, email: string) {
 test("the side menu has the daily work, the settings by group and the user's menu", async ({ page }) => {
   await signIn(page, MANAGER_EMAIL);
   const menu = page.getByRole("navigation", { name: "Menu principal" });
-  for (const name of ["Agenda", "Pendências", "Pacientes", "Indicadores"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+  for (const name of ["Agenda", "Pendências", "Pacientes", "Relatórios"]) await expect(menu.getByRole("link", { name })).toBeVisible();
   await menu.getByRole("button", { name: "Configurações" }).click();
   for (const name of ["Tipos de atendimento", "Régua de WhatsApp", "Profissionais", "Usuários", "Unidades e horários", "Segurança e integrações", "Trilha de auditoria"]) {
     await expect(page.getByRole("menuitem", { name })).toBeVisible();

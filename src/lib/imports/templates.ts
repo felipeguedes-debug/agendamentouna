@@ -19,6 +19,7 @@ export const PATIENT_COLUMNS: readonly ColumnSpec[] = [
   { key: "convenio", required: false, aliases: ["plano", "plano_de_saude"] },
   { key: "observacoes", required: false, aliases: ["observacao", "obs"] },
   { key: "consentimento_whatsapp", required: false, aliases: ["aceita_whatsapp", "consentimento"] },
+  { key: "data_nascimento", required: false, aliases: ["nascimento", "data_de_nascimento", "dt_nascimento"] },
 ];
 
 export const AGENDA_COLUMNS: readonly ColumnSpec[] = [

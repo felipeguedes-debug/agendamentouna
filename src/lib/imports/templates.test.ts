@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseBirthDate } from "@/lib/patients/birth-date";
 import { decodeCsv, parseCsv } from "./csv";
 import {
   AGENDA_COLUMNS,
@@ -26,6 +27,8 @@ describe("templates in public/modelos", () => {
     expect(parsed.delimiter).toBe(";");
     expect(parsed.header).toEqual(PATIENT_COLUMNS.map((column) => column.key));
     expect(parsed.rows.length).toBeGreaterThan(0);
+    const { index } = mapColumns(parsed.header, PATIENT_COLUMNS);
+    for (const row of parsed.rows) expect(parseBirthDate(row.values[index.get("data_nascimento")!], "2026-12-15"), `line ${row.line}`).not.toBe("invalid");
   });
 
   it("have exactly the agenda columns, in order, with example rows that read", () => {

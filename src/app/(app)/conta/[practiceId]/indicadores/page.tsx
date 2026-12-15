@@ -11,18 +11,10 @@ import { formatCents } from "@/lib/domain/money";
 import { loadIndicators, loadOrganizationIndicators } from "@/lib/indicators/indicators";
 import { INDICATOR_PERIODS, parseIndicatorPeriod, targetStatus, type IndicatorKey } from "@/lib/indicators/rules";
 import { cn } from "@/lib/utils";
+import { ReportTabs } from "../relatorios/_relatorios/report-tabs";
+import { count, NO_DATA, percent, Section } from "../relatorios/_relatorios/report-ui";
 
 export const metadata: Metadata = { title: "Indicadores" };
-
-const NO_DATA = "Sem dados";
-
-function percent(value: number | null) {
-  return value === null ? NO_DATA : new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(value);
-}
-
-function count(value: number) {
-  return new Intl.NumberFormat("pt-BR").format(value);
-}
 
 function hours(minutes: number) {
   const whole = Math.round(minutes);
@@ -85,20 +77,6 @@ function Tile({
   );
 }
 
-function Section({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <div className="flex flex-col gap-0.5">
-        <h2 id={id} className="text-base font-semibold">
-          {title}
-        </h2>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
-      <div className="rounded-xl border border-border bg-white">{children}</div>
-    </section>
-  );
-}
-
 const weekRange = (week: { start: string; endExclusive: string }) => `de ${formatDateBr(week.start)} a ${formatDateBr(addDays(week.endExclusive, -1))}`;
 
 /** Indicators of PRD 8 for one practice (D-74), over the last days of the period chosen in the URL. */
@@ -113,6 +91,7 @@ export default async function IndicatorsPage({ params, searchParams }: PageProps
 
   return (
     <div className="flex flex-col gap-6">
+      <ReportTabs practiceId={practiceId} role={context.access.role} active="indicadores" />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold">Indicadores</h1>

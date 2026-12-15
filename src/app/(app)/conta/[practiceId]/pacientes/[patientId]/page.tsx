@@ -8,12 +8,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { agendaTimeZone } from "@/lib/agenda/agenda";
 import { requirePracticePermission } from "@/lib/auth/guard";
 import { can } from "@/lib/auth/permissions";
-import { formatDateBr, toZoned } from "@/lib/dates/zoned";
+import { formatDateBr, todayIn, toZoned } from "@/lib/dates/zoned";
 import { CONSENT_CHANNEL_LABELS } from "@/lib/domain/labels";
 import { formatCents } from "@/lib/domain/money";
+import { ageOn } from "@/lib/patients/birth-date";
 import { getPatientDetail } from "@/lib/patients/patients";
 import { ConsentBadge } from "../_pacientes/consent-badge";
-import { ConsentForm, ErasePatientForm, ExportPatientButton, PatientPhoneForm } from "../_pacientes/patient-forms";
+import { ConsentForm, ErasePatientForm, ExportPatientButton, PatientBirthDateForm, PatientPhoneForm } from "../_pacientes/patient-forms";
 import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Paciente" };
@@ -42,6 +43,8 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
   // Appointments in their location's zone; the patient's own dates in the agenda's (D-41).
   const localDate = (instant: Date, timeZone: string) => formatDateBr(toZoned(instant, timeZone).date);
 
+  const born = patient.birthDate ? `nascimento ${formatDateBr(patient.birthDate)} (${ageOn(patient.birthDate, todayIn(logZone))} anos)` : null;
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <BackLink href={`/conta/${practiceId}/pacientes`}>Pacientes</BackLink>
@@ -51,7 +54,7 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
           <h1 className="text-xl font-semibold">{patient.name}</h1>
           {!erased ? (
             <p className="text-sm text-muted-foreground">
-              {[patient.phone, patient.insurance].filter(Boolean).join(" · ")} · cadastrado em {localDate(patient.createdAt, logZone)}
+              {[patient.phone, patient.insurance, born].filter(Boolean).join(" · ")} · cadastrado em {localDate(patient.createdAt, logZone)}
             </p>
           ) : null}
         </div>
@@ -133,6 +136,12 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
             </Card>
           ) : null}
 
+          {!erased && can(role, "appointments:manage") ? (
+            <Card title="Nascimento" label="nascimento">
+              <PatientBirthDateForm key={patient.birthDate} practiceId={practiceId} patientId={patient.id} birthDate={patient.birthDate} />
+            </Card>
+          ) : null}
+
           {!erased ? (
             <Card title="Consentimento de contato" label="consentimento">
               <p className="text-xs text-muted-foreground">
@@ -170,7 +179,7 @@ export default async function PatientPage({ params }: PageProps<"/conta/[practic
               {!erased ? (
                 <>
                   <p className="border-t border-[#EEF1F0] pt-3 text-xs text-muted-foreground">
-                    A exclusão troca o nome por &quot;Paciente excluído&quot; e apaga celular, convênio, observações e os textos livres dos agendamentos. Os agendamentos
+                    A exclusão troca o nome por &quot;Paciente excluído&quot; e apaga celular, convênio, data de nascimento, observações e os textos livres dos agendamentos. Os agendamentos
                     continuam, para os indicadores. Não dá para desfazer.
                   </p>
                   {crmConnected ? (

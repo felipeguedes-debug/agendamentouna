@@ -22,8 +22,8 @@ export const PRACTICE_SECTIONS: readonly Section[] = [
   { segment: "pendencias", label: "Pendências", permission: ["agenda:view", "google-changes:resolve", "google-changes:resolve-own"], place: "main" },
   // The import page under it checks patients:import.
   { segment: "pacientes", label: "Pacientes", permission: "patients:view", place: "main" },
-  // The panel of PRD 8 (D-74); the secretary's and the professional's numbers are on the agenda's panel.
-  { segment: "indicadores", label: "Indicadores", permission: "reports:practice", place: "main" },
+  // Its tabs are in report-tabs.ts (D-113), the panel of PRD 8 among them (D-74).
+  { segment: "relatorios", label: "Relatórios", permission: ["reports:practice", "reports:agenda", "reports:own"], place: "main" },
   {
     segment: "tipos",
     label: "Tipos de atendimento",
@@ -54,6 +54,9 @@ export const PRACTICE_SECTIONS: readonly Section[] = [
 /** Pages that are not menu entries: new appointment and appointment detail, under the agenda. */
 const AGENDA_SEGMENTS = ["agendamentos"];
 
+/** Indicadores kept its address and is a tab of Relatórios (D-113). */
+const REPORT_SEGMENTS = ["indicadores"];
+
 /** The hub of the settings and the phone's "Mais" list: open to every role, each sees what it may. */
 const HUB_SEGMENTS = ["configuracoes", "mais"];
 
@@ -78,6 +81,7 @@ export function settingsGroups(role: AccessRole) {
 
 /** The menu entry a route segment belongs to. */
 export function activeSegment(segment: string | null) {
+  if (segment && REPORT_SEGMENTS.includes(segment)) return "relatorios";
   return segment && AGENDA_SEGMENTS.includes(segment) ? null : segment;
 }
 
